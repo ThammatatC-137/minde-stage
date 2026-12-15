@@ -5,6 +5,7 @@ import { SCREENS, HEARTBEAT_TIMEOUT_MS, SCOPE_QUERY } from '../shared/protocol.j
 import { h, slider, fmtClock, fmtTimeOfDay } from './ui.js';
 import { UI_SIZES, uiSize, setUiSize } from './uiscale.js';
 import { hotkeysOn, setHotkeys } from './hotkeys.js';
+import { MODES, getMode, setMode } from './mode.js';
 
 /* ======================================================================= */
 /* Top bar: show clock, scene/cue timers, output status + open buttons      */
@@ -91,7 +92,10 @@ export class TopBar {
     pf.addEventListener('change', () => this.show.setPerf(pf.checked));
     this.show.addEventListener('change', () => (pf.checked = !!this.show.state.perf));
     this.perfTg = h('label', { class: 'toggle small inline hotkeys-tg', title: 'โหมดประสิทธิภาพ — เพิ่ม FPS: ภาพฉายละเอียดน้อยลง, กล้อง 480p, โมเดลเดียวต่อฉาก' }, pf, h('span', {}, h('b', {}, 'โหมดเร็ว'), h('small', {}, 'Performance')));
-    root.append(this.perfTg, this.hotkeys, this.linksBtn, h('div', { class: 'ui-size' }, h('span', {}, 'ขนาด'), sizeBtns), this.pop);
+    const modeBtns = MODES.map((m) => h('button', { title: m.id === 'show' ? 'โหมดแสดง — เห็นเฉพาะของที่ใช้ตอนแสดง' : 'โหมดตั้งค่า — เห็นทุกอย่าง', onclick: () => (setMode(m.id), refreshMode()) }, m.th));
+    const refreshMode = () => modeBtns.forEach((b, i) => b.classList.toggle('on', MODES[i].id === getMode()));
+    refreshMode();
+    root.append(h('div', { class: 'ui-size mode-sw' }, modeBtns), this.perfTg, this.hotkeys, this.linksBtn, h('div', { class: 'ui-size' }, h('span', {}, 'ขนาด'), sizeBtns), this.pop);
     // warn when another operator page posts to the same relay (it would fight over the outputs)
     this.otherOps = 0;
     setInterval(async () => {
@@ -409,7 +413,7 @@ export class EffectsPanel {
     const tabBar = h('div', { class: 'tabs' });
     const bodies = {};
     const addTab = (id, th, en) => {
-      const b = h('button', { class: 'tab', onclick: () => this.showTab(id) }, h('b', {}, th), h('small', {}, en));
+      const b = h('button', { class: 'tab', dataset: { tab: id }, onclick: () => this.showTab(id) }, h('b', {}, th), h('small', {}, en));
       tabBar.append(b);
       this.tabs[id] = b;
       bodies[id] = h('div', { class: 'panel-body tab-body', dataset: { tab: id } });
@@ -507,6 +511,7 @@ export class EffectsPanel {
     this.calTest.addEventListener('change', () => s.setTorchTest(this.calTest.checked));
     torch.addEventListener('calibration', () => this.refresh());
 
+    window.addEventListener('minde-mode', (e) => e.detail === 'show' && ['cal', 'models'].includes(localStorage.getItem('minde-stage:fx-tab')) && this.showTab('fx'));
     root.append(head, ...Object.values(bodies));
     this.showTab(localStorage.getItem('minde-stage:fx-tab') || 'fx');
     show.addEventListener('change', () => this.refresh());

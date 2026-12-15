@@ -1120,3 +1120,19 @@ body.op { background: var(--bg); color: var(--txt); }
 .footer { background: #1b1b1e; color: var(--txt2); }
 kbd { background: #55555d; color: #fff; }
 .hint-row, .tab-note, .hint-txt { color: var(--txt3); }
+
+/* ---- mode switch + Show mode (view only) ---- */
+.mode-sw button { min-width: 52px; font-family: var(--ui); font-weight: 600; }
+body.mode-show .tab[data-tab="cal"], body.mode-show .tab[data-tab="models"],
+body.mode-show .tab-body[data-tab="cal"], body.mode-show .tab-body[data-tab="models"] { display: none !important; }
+body.mode-show #cam-panel .cam-dev, body.mode-show #cam-panel .cam-bar .mini[title="ค้นหากล้องใหม่"],
+body.mode-show #cam-panel .cam-bar .cam-row:nth-child(2), body.mode-show .hint-row, body.mode-show .tab-note { display: none !important; }
+body.mode-show #cam-panel .cam-bar .cam-row:first-child { justify-content: flex-end; }
+body.mode-show .scene-btn { height: 104px; }
+body.mode-show .sb-num { font-size: 26px; }
+body.mode-show .sb-text b { font-size: 16px; }
+body.mode-show .sb-text small { font-size: 12px; }
+body.mode-show .tbtn { height: 58px; font-size: 15px; }
+body.mode-show .panel-head h2 { font-size: 13px; }
+body.mode-show .fx-label b, body.mode-show .toggle b { font-size: 14px; }
+body.mode-show .tab-body .fx-row { padding: 4px 0; }

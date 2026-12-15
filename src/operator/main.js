@@ -25,6 +25,8 @@ import { ModelPlan, ModelsPanel } from './models.js';
 import { fmtClock } from './ui.js';
 import { applyUiScale } from './uiscale.js';
 
+import { applyMode } from './mode.js';
+applyMode();
 applyUiScale(); // S/M/L zoom before the panels measure themselves
 
 /* ---------------- single active operator ---------------- */
