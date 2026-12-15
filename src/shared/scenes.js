@@ -39,7 +39,7 @@ export const FX_DEFAULTS = {
   fog: 40, // fog / dust density 0–100 %
   // hand torch (camera / mouse driven light pools on the backdrop)
   torch: false, // torch effect on/off
-  torchDark: 70, // how dark the rest of the frame gets 0–100 %
+  torchDark: 75, // how dark the rest of the frame gets 0–100 %
   torchRadius: 22, // light pool radius, % of frame height
   torchSoft: 60, // edge softness 0–100 %
   torchIntensity: 70, // brightness of the pool 0–100 %
@@ -177,7 +177,7 @@ export const SCENES = [
     color: '#c98a3a',
     image: 's03_mine_entrance',
     detection: 'thermal',
-    fx: { dimmer: 80, intensity: 70, fadeTime: 4, crack: 0, tremor: 0, thermal: false, oreGlow: 22, fog: 35, torch: true, torchDark: 84, torchRadius: 25, torchSoft: 62, torchIntensity: 90 },
+    fx: { dimmer: 80, intensity: 70, fadeTime: 4, crack: 0, tremor: 0, thermal: false, oreGlow: 22, fog: 35, torch: true, torchDark: 89, torchRadius: 25, torchSoft: 62, torchIntensity: 90 },
     audio: [
       { id: 'amb_mine', file: 'amb_mine', th: 'บรรยากาศในเหมือง', en: 'Mine ambience', loop: true, vol: 0.7 },
       { id: 'sfx_scan', file: 'sfx_scan', th: 'เสียงสแกนความร้อน', en: 'Thermal scan beep', loop: false, vol: 0.7 },
@@ -228,7 +228,7 @@ export const SCENES = [
     color: '#d0473f',
     image: 's04_mine_danger',
     detection: 'body',
-    fx: { dimmer: 75, intensity: 80, fadeTime: 3, crack: 0, tremor: 0, thermal: false, oreGlow: 25, fog: 55, torch: true, torchDark: 85, torchRadius: 20, torchSoft: 55, torchIntensity: 80 },
+    fx: { dimmer: 75, intensity: 80, fadeTime: 3, crack: 0, tremor: 0, thermal: false, oreGlow: 25, fog: 55, torch: true, torchDark: 90, torchRadius: 20, torchSoft: 55, torchIntensity: 80 },
     audio: [
       { id: 'sfx_scorpions', file: 'sfx_scorpions', th: 'เสียงแมงป่อง', en: 'Scorpion skitter', loop: true, vol: 0.6 },
       { id: 'sfx_snake', file: 'sfx_snake', th: 'งูขู่ฟ่อ', en: 'Snake hiss', loop: false, vol: 0.8 },
@@ -278,7 +278,7 @@ export const SCENES = [
     color: '#ffb347',
     image: 's05_ore_chamber',
     detection: 'hand',
-    fx: { dimmer: 90, intensity: 80, fadeTime: 4, crack: 0, tremor: 0, thermal: false, oreGlow: 55, fog: 40, torch: true, torchDark: 35, torchRadius: 28, torchSoft: 70, torchIntensity: 60 },
+    fx: { dimmer: 90, intensity: 80, fadeTime: 4, crack: 0, tremor: 0, thermal: false, oreGlow: 55, fog: 40, torch: true, torchDark: 40, torchRadius: 28, torchSoft: 70, torchIntensity: 60 },
     audio: [
       { id: 'amb_ore', file: 'amb_ore', th: 'เสียงฮัมของแร่', en: 'Ore hum', loop: true, vol: 0.6 },
       { id: 'sfx_miracle', file: 'sfx_miracle', th: 'ปาฏิหาริย์รักษา', en: 'Healing miracle', loop: false, vol: 1 },

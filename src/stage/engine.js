@@ -138,7 +138,7 @@ export class Engine {
     this.fadeStart = 0;
     this.sceneIndex = -2;
 
-    this.fx = new Params({ dimmer: 1, intensity: 0.7, crack: 0, tremor: 0, thermal: 0, oreGlow: 0.4, fog: 0.4, black: 0, torch: 0, torchDark: 0.7, torchRadius: 0.22, torchSoft: 0.6, torchIntensity: 0.7 });
+    this.fx = new Params({ dimmer: 1, intensity: 0.7, crack: 0, tremor: 0, thermal: 0, oreGlow: 0.4, fog: 0.4, black: 0, torch: 0, torchDark: 0.75, torchRadius: 0.22, torchSoft: 0.6, torchIntensity: 0.7 });
     // torch points (stage coords, origin top-left); eased towards the latest 'hands' message
     this.hands = [0, 1].map(() => ({ x: 0.5, y: 0.5, s: 0, tx: 0.5, ty: 0.5, ts: 0, open: 1 }));
     this.handsAt = 0;
@@ -271,7 +271,7 @@ export class Engine {
     this.fx.set('oreGlow', (fx.oreGlow ?? 40) / 100, fxMs, now);
     this.fx.set('fog', (fx.fog ?? 40) / 100, fxMs, now);
     this.fx.set('torch', fx.torch ? 1 : 0, initial ? 0 : Math.max(ms, 600), now);
-    this.fx.set('torchDark', (fx.torchDark ?? 70) / 100, fxMs, now);
+    this.fx.set('torchDark', (fx.torchDark ?? 75) / 100, fxMs, now);
     this.fx.set('torchRadius', (fx.torchRadius ?? 22) / 100, fxMs, now);
     this.fx.set('torchSoft', (fx.torchSoft ?? 60) / 100, fxMs, now);
     this.fx.set('torchIntensity', (fx.torchIntensity ?? 70) / 100, fxMs, now);
