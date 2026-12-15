@@ -1,5 +1,5 @@
 import { SCENES } from '../shared/scenes.js';
-import { sceneOrder, hiddenScenes } from '../shared/custom.js';
+import { sceneOrder, hiddenScenes, labelOf } from '../shared/custom.js';
 import { h } from './ui.js';
 
 const pad2 = (n) => (typeof n === 'number' || /^\d+$/.test(String(n)) ? String(n).padStart(2, '0') : String(n));
@@ -76,6 +76,16 @@ export class SceneSwitcher {
     this.hiddenRow.classList.toggle('show', on);
   }
 
+  rename(index) {
+    const s = this.show;
+    const lab = labelOf(s.state, index);
+    const th = prompt('ชื่อฉาก (ว่าง = ชื่อเดิม)', lab.th);
+    if (th === null) return;
+    const num = prompt('เลขบนปุ่ม เช่น 1.1 หรือ 03 (ว่าง = เลขเดิม)', lab.num || '');
+    if (num === null) return;
+    s.setLabel(index, { th: th.trim() === SCENES[index].th ? '' : th.trim(), num: num.trim() });
+  }
+
   pickCover(index, ev) {
     if (ev?.shiftKey) return this.show.setCover(index, null);
     const inp = h('input', { type: 'file', accept: '.jpg,.jpeg,.png,.webp,image/*' });
@@ -128,6 +138,7 @@ export class SceneSwitcher {
       h('span', { class: 'sb-ed-btn', role: 'button', title, onclick: (e) => { e.stopPropagation(); fn(e); } }, txt);
     order.forEach((i, pos) => {
       const sc = SCENES[i];
+      const lab = labelOf(s.state, i);
       const cover = s.state.covers?.[i];
       const thumb = cover ? `./scenes/${cover}` : sc.cover ? `./scenes/${sc.cover}` : sc.media?.type === 'image' ? `./scenes/${sc.media.file}` : sc.custom ? '' : `./scenes/${sc.image}.jpg`;
       const b = h(
@@ -139,11 +150,11 @@ export class SceneSwitcher {
           onclick: () => s.switchScene(i),
         },
         h('span', { class: 'sb-thumb' }),
-        h('span', { class: 'sb-num' }, sc.custom ? pad2(pos + 1) : pad2(sc.num)),
+        h('span', { class: 'sb-num' }, lab.num ? lab.num : sc.custom ? pad2(pos + 1) : pad2(sc.num)),
         h('span', { class: 'sb-live' }, 'LIVE'),
-        h('span', { class: 'sb-text' }, h('b', {}, sc.th), h('small', {}, [sc.en, sc.moodTh].filter(Boolean).join(' · '))),
+        h('span', { class: 'sb-text' }, h('b', {}, lab.th), h('small', {}, [sc.en, sc.moodTh].filter(Boolean).join(' · '))),
         h('span', { class: 'sb-prog' }, h('i')),
-        h('span', { class: 'sb-ed' }, ctl('🖼', 'เปลี่ยนหน้าปกฉาก (ภาพ) — คลิกขวา/Shift = คืนค่าเดิม', (e) => this.pickCover(i, e)), ctl('◀', 'เลื่อนขึ้น', () => s.moveScene(i, -1)), ctl('▶', 'เลื่อนลง', () => s.moveScene(i, 1)), ctl('✕', 'เอาออกจากลำดับ', () => s.removeScene(i))),
+        h('span', { class: 'sb-ed' }, ctl('🖼', 'เปลี่ยนหน้าปกฉาก (ภาพ) — คลิกขวา/Shift = คืนค่าเดิม', (e) => this.pickCover(i, e)), ctl('◀', 'เลื่อนขึ้น', () => s.moveScene(i, -1)), ctl('▶', 'เลื่อนลง', () => s.moveScene(i, 1)), ctl('✎', 'เปลี่ยนชื่อ / เลขบนปุ่ม', () => this.rename(i)), ctl('✕', sc.custom ? 'ลบฉากนี้' : 'ลบออกจากลำดับ (ใส่กลับได้)', () => confirm(sc.custom ? `ลบฉาก ${lab.th} ถาวร?` : `เอาฉาก ${lab.th} ออกจากลำดับ? (ใส่กลับได้ที่แถบด้านล่าง)`) && s.removeScene(i))),
       );
       b._scene = i;
       b.addEventListener('dragstart', (e) => {
@@ -174,7 +185,7 @@ export class SceneSwitcher {
     this.sceneBtns.forEach((b) => (b.draggable = this.editing));
     this.grid.replaceChildren(...this.sceneBtns);
     this.hiddenRow.replaceChildren(
-      ...hiddenScenes(s.state).map((i) => h('button', { class: 'mini', title: 'ใส่กลับเข้าลำดับ', onclick: () => s.restoreScene(i) }, `＋ ${SCENES[i].th}`)),
+      ...hiddenScenes(s.state).map((i) => h('button', { class: 'mini', title: 'ใส่กลับเข้าลำดับ', onclick: () => s.restoreScene(i) }, `＋ ${labelOf(s.state, i).th}`)),
     );
     this.hiddenRow.classList.toggle('empty', !this.hiddenRow.children.length);
   }
@@ -199,7 +210,7 @@ export class SceneSwitcher {
       this.cuesRoot.replaceChildren(h('div', { class: 'cues-empty' }, 'Pre-show · จอดำ', h('small', {}, 'คลิกฉาก 1 (หรือกด 1) เพื่อเริ่มการแสดง')));
       return;
     }
-    this.cuesHead.textContent = `คิวย่อย ฉาก ${scene.num} · ${scene.en}`;
+    this.cuesHead.textContent = `คิวย่อย ฉาก ${labelOf(s.state, s.state.scene).num || scene.num} · ${scene.en}`;
     this.cuesRoot.style.setProperty('--sc', scene.color);
     const liveCue = scene.cues[s.state.cue];
     const vid = liveCue?.stage?.video;

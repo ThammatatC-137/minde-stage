@@ -15,7 +15,7 @@ const DIG_STEP = 4;
  *   'log'     { kind, text }                   something worth logging
  */
 // every action that changes what the audience sees: refused while this page is on standby
-const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam', 'setVideoLoop', 'addScene', 'moveScene', 'removeScene', 'restoreScene', 'setCover', 'moveSceneTo'];
+const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam', 'setVideoLoop', 'addScene', 'moveScene', 'removeScene', 'restoreScene', 'setCover', 'moveSceneTo', 'setLabel'];
 
 export class Show extends EventTarget {
   constructor(channel, lock = null) {
@@ -133,7 +133,7 @@ export class Show extends EventTarget {
     s.scene = pos.scene;
     s.cue = pos.cue;
     s.cueStartedAt = now;
-    s.videoLoop = null; // a new cue plays with its own loop setting
+    s.videoLoop = s.loopPrefs?.[`${scene.id}:${cue.id}`] ?? null; // the operator's saved loop choice for this cue (else the cue's own)
     this.commit('cue', { immediateSave: true });
     this.log('cue', `${cue.id} ${cue.th} · ${cue.en}  (${source}, fade ${fadeSec.toFixed(1)}s)`);
     this.dispatchEvent(new CustomEvent('cue', { detail: { scene: pos.scene, cue: pos.cue, prevScene, source } }));
@@ -175,11 +175,13 @@ export class Show extends EventTarget {
 
   resetShow() {
     const keep = this.state.seq;
-    const { gems, order, custom, covers } = this.state;
+    const { gems, order, custom, covers, loopPrefs, labels } = this.state;
     this.state = makeInitialState();
     this.state.order = order;
     this.state.custom = custom;
     this.state.covers = covers || {};
+    this.state.loopPrefs = loopPrefs || {};
+    this.state.labels = labels || {};
     this.state.seq = keep;
     if (gems) this.state.gems = { ...gems, drop: null }; // gem settings are operator preferences, not show progress
     this.state.fxFadeMs = 2000;
@@ -288,7 +290,9 @@ export class Show extends EventTarget {
 
   setVideoLoop(on) {
     this.state.videoLoop = !!on;
-    this.commit('loop');
+    const key = `${this.scene?.id}:${this.cue?.id}`;
+    this.state.loopPrefs = { ...(this.state.loopPrefs || {}), [key]: !!on }; // remembered for next time
+    this.commit('loop', { immediateSave: true });
     this.log('sys', `วิดีโอ ${on ? 'วนซ้ำ' : 'เล่นครั้งเดียว'}`);
   }
 
@@ -315,6 +319,19 @@ export class Show extends EventTarget {
     return true;
   }
 
+  /** rename a scene / change the number on its button (empty = back to the default) */
+  setLabel(index, { th, num }) {
+    const labels = { ...(this.state.labels || {}) };
+    const cur = { ...(labels[index] || {}) };
+    if (th !== undefined) (th ? (cur.th = th) : delete cur.th);
+    if (num !== undefined) (num ? (cur.num = num) : delete cur.num);
+    if (Object.keys(cur).length) labels[index] = cur;
+    else delete labels[index];
+    this.state.labels = labels;
+    this.commit('scenes', { immediateSave: true });
+    return true;
+  }
+
   /** drag & drop: put scene `index` where scene `target` is now */
   moveSceneTo(index, target) {
     const order = sceneOrder(this.state);
@@ -330,6 +347,12 @@ export class Show extends EventTarget {
 
   /** take a scene out of the running order (it can be put back) */
   removeScene(index) {
+    if (index >= BASE_COUNT) {
+      // a scene the operator added: delete it for good
+      const custom = (this.state.custom || []).map((c, i) => (BASE_COUNT + i === index ? { ...c, deleted: true } : c));
+      this.state.custom = custom;
+      syncCustomScenes(custom);
+    }
     this.state.order = sceneOrder(this.state).filter((i) => i !== index);
     this.commit('scenes', { immediateSave: true });
     return true;

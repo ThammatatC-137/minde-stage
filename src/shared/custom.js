@@ -96,3 +96,10 @@ export function hiddenScenes(state) {
   const inOrder = new Set(sceneOrder(state));
   return SCENES.map((_, i) => i).filter((i) => !SCENES[i].deleted && !inOrder.has(i));
 }
+
+/** name / number on a scene button: the operator's own label, else the built-in one */
+export function labelOf(state, i) {
+  const sc = SCENES[i];
+  const l = state?.labels?.[i] || {};
+  return { th: l.th || sc.th, num: l.num ?? null };
+}
