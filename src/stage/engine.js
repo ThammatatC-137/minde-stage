@@ -310,12 +310,13 @@ export class Engine {
     }
     this.gems?.setState(state, initial);
     this.state = state;
-    if (!this.vpool) this.preloadVideos();
+    if (!this.vpool && this.profile.images) this.preloadVideos();
     this.syncMedia(state);
   }
 
   /** scene / cue picture or video (cue.stage.video, or the media of a scene the operator added) */
   syncMedia(state) {
+    if (!this.profile.images) return; // only the backdrop shows pictures / videos (floor and holo stay as they were)
     const look = this.current;
     const st = this.cueStage || {};
     const sd = look ? SCENES[state.scene] : null;
