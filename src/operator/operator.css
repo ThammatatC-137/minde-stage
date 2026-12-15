@@ -949,3 +949,174 @@ body.hotkeys-off .footer kbd { text-decoration: line-through; opacity: 0.45; }
 .tab-body[data-tab="fx"] .toggle small { display: none; }
 .tab-body[data-tab="fx"] .toggle { gap: 7px; }
 .tab-body[data-tab="fx"] .toggle b { font-size: 12px; white-space: nowrap; }
+
+/* =====================================================================
+   TouchDesigner mood: flat neutral-grey panes, hairline borders, square corners,
+   small mono captions, teal + orange accents. Looks only — layout and behaviour are unchanged.
+   ===================================================================== */
+:root {
+  --bg: #1c1c1e;
+  --bg2: #232325;
+  --panel: #2a2a2d;
+  --panel-hi: #2f2f33;
+  --raise: #3a3a3f;
+  --line: #17171a;
+  --line2: #444449;
+  --txt: #d6d6d8;
+  --txt2: #a0a0a6;
+  --txt3: #77777e;
+  --amber: #e89a2e;
+  --amber-hi: #ffb84d;
+  --amber-lo: #9a6418;
+  --violet: #5aa7c4;
+  --standby: #5aa7c4;
+  --tdteal: #4fb3c8;
+  --r: 3px;
+  --gap: 6px;
+}
+body.op { background: var(--bg); font-size: 12.5px; }
+.panel {
+  background: var(--panel);
+  border: 1px solid #0f0f11;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px #38383d;
+}
+.panel-head, .pane-head, .tabs-head {
+  background: #333337;
+  border-bottom: 1px solid #0f0f11;
+  min-height: 30px;
+  padding: 4px 10px;
+}
+.panel-head h2 { font: 600 11px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--txt); }
+.panel-head h2 small, .panel-head > small { color: var(--tdteal); letter-spacing: 0.14em; }
+.panel-head h2 small::before { content: '/ '; color: var(--txt3); }
+
+/* top bar: flat strip, wordmark without glow */
+.topbar { background: #232326; border-bottom: 1px solid #0f0f11; box-shadow: none; gap: 14px; padding: 0 10px; }
+.wordmark { font: 700 20px/1 var(--mono); letter-spacing: 0.12em; text-shadow: none; color: var(--txt); }
+.wordmark .d { color: var(--amber-hi); text-shadow: none; }
+.tagline { border-left-color: #444449; }
+.tagline small { color: var(--tdteal); }
+.clock { background: #2a2a2d; border: 1px solid #0f0f11; border-radius: 2px; box-shadow: inset 0 0 0 1px #38383d; }
+.clock.main { background: #2a2a2d; border-color: #0f0f11; box-shadow: inset 0 0 0 1px var(--amber-lo); }
+.clock b { font-weight: 500; }
+.clock-btn, .mini, .out-open, .tbtn, .hit, .seg-btn { border-radius: 2px; }
+.out-pill { border-radius: 2px 0 0 2px; background: #2a2a2d; border-color: #0f0f11; box-shadow: inset 0 0 0 1px #38383d; }
+.out-open { border-radius: 0 2px 2px 0; background: #3a3a3f; border-color: #0f0f11; color: var(--tdteal); }
+
+/* buttons: flat grey keys that light up */
+.mini, .clock-btn, .tbtn, .hit, .seg-btn, .sel, select {
+  background: #3a3a3f; border: 1px solid #0f0f11; box-shadow: inset 0 0 0 1px #4a4a50; color: var(--txt);
+}
+.mini:hover, .clock-btn:hover, .tbtn:hover, .hit:hover, .seg-btn:hover { background: #46464c; border-color: #0f0f11; }
+.hit.amber, .mini.amber { background: #4a3a1e; box-shadow: inset 0 0 0 1px var(--amber-lo); color: var(--amber-hi); }
+
+/* tabs: TD-style pane tabs */
+.tabs-head { padding: 0 6px; align-items: flex-end; }
+.tab { border-radius: 2px 2px 0 0; padding: 5px 10px 4px; margin-bottom: -1px; }
+.tab.on { background: var(--panel); border: 1px solid #0f0f11; border-bottom-color: var(--panel); box-shadow: inset 0 2px 0 var(--tdteal); color: var(--txt); }
+.tab small { color: var(--txt3); }
+
+/* scene tiles + cues */
+.scene-btn, .cue-btn { border-radius: 2px; }
+.panel-body { background: var(--panel); }
+
+/* sliders: thin line, square grip, teal fill */
+.range { height: 14px; }
+.fx-row { border-bottom-color: #232326; }
+.fx-label b { font-weight: 500; }
+.readout { font-family: var(--mono); }
+
+/* toggles */
+.switch { border-radius: 2px; }
+.switch::before { border-radius: 1px; }
+.switch:checked { background: #4a7f8c; }
+.switch:checked::before { background: #e8f6fa; }
+
+/* monitors + badges */
+.screen-wrap { border-radius: 0; box-shadow: 0 0 0 1px #0f0f11, 0 0 0 2px #444449; }
+.mon-tag { border-radius: 2px; font-weight: 700; }
+.badge { border-radius: 2px; }
+.fx-group b { color: var(--tdteal); }
+.sub-head b, .sub-head b { color: var(--tdteal); }
+.footer { background: #232326; border-top: 1px solid #0f0f11; }
+kbd { border-radius: 2px; background: #3a3a3f; border-color: #0f0f11; }
+::-webkit-scrollbar-thumb { background: #4a4a50; border-radius: 0; }
+
+/* no more clipped / overlapping controls: columns follow the window width */
+.grid { grid-template-columns: minmax(280px, 22%) minmax(0, 1fr) minmax(320px, 26%); }
+.mon-bar .cam-row { flex-wrap: wrap; row-gap: 4px; }
+.mon-bar .cam-row > .toggle { flex: 1 1 auto; }
+.mon-bar .toggle b { white-space: normal; }
+
+/* ---- higher contrast pass: clear steps between page / pane / header / control / text ---- */
+:root {
+  --bg: #121214;
+  --panel: #2c2c30;
+  --panel-hi: #2c2c30;
+  --raise: #4a4a51;
+  --line: #0a0a0b;
+  --line2: #5a5a62;
+  --txt: #f4f4f6;
+  --txt2: #cfcfd5;
+  --txt3: #a4a4ad;
+  --amber: #ff9f1a;
+  --amber-hi: #ffc04d;
+  --tdteal: #3fe0f0;
+  --violet: #3fc8e0;
+}
+body.op { background: var(--bg); color: var(--txt); }
+.panel { background: #2c2c30; border: 1px solid #050506; box-shadow: inset 0 0 0 1px #3d3d43; }
+.panel-head, .pane-head, .tabs-head { background: #46464d; border-bottom: 1px solid #050506; }
+.panel-head h2 { color: #ffffff; }
+.panel-head h2 small, .panel-head > small { color: var(--tdteal); }
+.topbar { background: #1b1b1e; border-bottom: 2px solid #050506; }
+.clock { background: #1e1e21; border: 1px solid #050506; box-shadow: inset 0 0 0 1px #4a4a51; }
+.clock.main { box-shadow: inset 0 0 0 1px var(--amber); }
+.clock label { color: var(--txt3); }
+.clock b { color: #ffffff; }
+.clock.main b { color: var(--amber-hi); }
+/* wells (darker slots inside panes) */
+.panel-body, .subcues, .cues-empty, .log-body, .audio-list { background: #232326; }
+.fx-row { border-bottom: 1px solid #3a3a40; }
+/* controls: lighter than the pane, white text */
+.mini, .clock-btn, .tbtn, .hit, .seg-btn, .sel, select {
+  background: #55555d; color: #ffffff; border: 1px solid #050506; box-shadow: inset 0 0 0 1px #6c6c75;
+}
+.mini:hover, .clock-btn:hover, .tbtn:hover, .hit:hover, .seg-btn:hover { background: #686871; }
+.hit.amber, .mini.amber { background: #7a4c06; color: #fff2d6; box-shadow: inset 0 0 0 1px var(--amber); }
+.mini.on, .cam-start.on { color: #ffb0a6; }
+/* tabs */
+.tab { color: var(--txt2); }
+.tab:hover { background: #55555d; color: #fff; }
+.tab.on { background: #2c2c30; color: #ffffff; box-shadow: inset 0 3px 0 var(--tdteal); border-color: #050506; border-bottom-color: #2c2c30; }
+/* sliders: dark track, bright fill */
+.range { --c: var(--tdteal); }
+.fx-dimmer .range, .fx-intensity .range, .fx-fadeTime .range { --c: var(--tdteal); }
+.fx-crack .range, .fx-tremor .range, .fx-oreGlow .range { --c: var(--amber); }
+.fx-fog .range { --c: #c9c2ee; }
+.readout, .fx-fadeTime .readout, .fx-intensity .readout { color: #ffffff; }
+.fx-label b { color: #ffffff; }
+/* switches */
+.switch { background: #1a1a1d; box-shadow: inset 0 0 0 1px #6c6c75; }
+.switch::before { background: #b8b8c0; }
+.switch:checked { background: #14a4b8; box-shadow: inset 0 0 0 1px #3fe0f0; }
+.switch:checked::before { background: #ffffff; }
+.toggle b { color: #ffffff; }
+.toggle small, .fx-label small { color: var(--txt3); }
+/* scenes: bright edge on the live one */
+.scene-btn { box-shadow: 0 0 0 1px #050506; }
+.cue-btn { background: #3a3a40; border-color: #050506; box-shadow: inset 0 0 0 1px #55555d; }
+.cue-btn:hover { background: #4a4a51; }
+.cue-btn.live { background: #5a3a08; box-shadow: inset 0 0 0 1px var(--amber); }
+.cue-btn .cue-id, .cue-btn .cue-name b { color: #ffffff; }
+.cue-note { color: var(--txt3); }
+.badge { background: #1a1a1d; color: var(--txt2); border: 1px solid #5a5a62; }
+.badge.live, .badge.live-cam { background: #12313b; border-color: var(--tdteal); color: var(--tdteal); }
+.mon-tag { color: #050506; }
+.mon-tag.pgm { background: #ff6a55; color: #fff; }
+.mon-tag.cam { background: var(--tdteal); }
+.screen-wrap { box-shadow: 0 0 0 1px #050506, 0 0 0 3px #5a5a62; }
+.footer { background: #1b1b1e; color: var(--txt2); }
+kbd { background: #55555d; color: #fff; }
+.hint-row, .tab-note, .hint-txt { color: var(--txt3); }
