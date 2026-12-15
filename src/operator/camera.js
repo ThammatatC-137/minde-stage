@@ -680,7 +680,7 @@ export class CamPanel {
     bar.append(
       h('div', { class: 'cam-row' }, this.devSel, this.refreshBtn, this.startBtn),
       h('div', { class: 'cam-row' }, this.resSel, h('label', { class: 'toggle small inline', title: 'กลับซ้าย-ขวา (ใช้กับการแมปไปที่จอด้วย)' }, this.mirror, h('span', {}, h('b', {}, 'กระจก'), h('small', {}, 'Mirror')))),
-      h('div', { class: 'cam-row cam-chip-row' }, this.chips.el),
+      // (model chips live in the Models tab only)
     );
 
     // mouse fallback on the camera image (camera coords -> calibration -> stage)
