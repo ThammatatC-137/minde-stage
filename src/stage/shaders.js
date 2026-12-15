@@ -44,8 +44,8 @@ void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }
 /* ------------------------------------------------------------------ */
 export const BG_FRAG = /* glsl */ `
 precision highp float;
-uniform float uTime, uStyle, uAspect, uHasTex, uOre, uOrePulse, uSeed, uZoom, uFlicker;
-uniform sampler2D uTex;
+uniform float uTime, uStyle, uAspect, uHasTex, uOre, uOrePulse, uSeed, uZoom, uFlicker, uMixB;
+uniform sampler2D uTex, uTexB;
 uniform vec2 uTexScale, uPan, uLamp;
 uniform vec3 uColA, uColB, uAccent, uAccent2;
 uniform vec4 uParams; // x veins, y crystals, z central ore cluster, w tunnel speed
@@ -186,6 +186,7 @@ void main(){
   if (uHasTex > 0.001){
     vec2 tuv = (uv - 0.5) * uTexScale / uZoom + 0.5 + uPan;
     vec3 tc = texture2D(uTex, tuv).rgb;
+    if (uMixB > 0.001) tc = mix(tc, texture2D(uTexB, tuv).rgb, uMixB); // cue-to-cue crossfade of two videos
     float warm = smoothstep(0.06, 0.3, tc.r - tc.b) * smoothstep(0.3, 0.85, max(tc.r, tc.g));
     tc += tc * warm * uOre * (0.12 + 0.1 * sin(t * 1.7 * uOrePulse));
     tc *= 0.92 + 0.08 * uFlicker;

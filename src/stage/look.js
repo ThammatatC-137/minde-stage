@@ -53,6 +53,15 @@ void main(){
 }`;
 
 /** One scene look = its own THREE.Scene made of depth layers. */
+let BLANK = null;
+const blankTex = () => {
+  if (!BLANK) {
+    BLANK = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    BLANK.needsUpdate = true;
+  }
+  return BLANK;
+};
+
 export class Look {
   constructor(engine, index) {
     this.engine = engine;
@@ -64,7 +73,7 @@ export class Look {
     this.layers = []; // { mesh, z, margin, kind, tex }
     this.disposed = false;
     this.rng = mulberry32(index * 977 + 13);
-    this.p = new Params({ tex: 0 });
+    this.p = new Params({ tex: 0, mixB: 0 });
     this.snakeT = 0;
     this.time0 = performance.now();
 
@@ -118,6 +127,8 @@ export class Look {
         uZoom: { value: 1 },
         uFlicker: { value: 1 },
         uTex: { value: null },
+        uTexB: { value: blankTex() },
+        uMixB: { value: 0 },
         uTexScale: { value: new THREE.Vector2(1, 1) },
         uPan: { value: new THREE.Vector2(0, 0) },
         uLamp: { value: new THREE.Vector2(...d.lamp) },
@@ -145,7 +156,14 @@ export class Look {
   }
 
   /** picture / video texture owned by the engine (operator media): replaces the scene image */
-  setMedia(tex) {
+  setMedia(tex, fadeMs = 0) {
+    const prev = this.crisp ? this.bgTex : null;
+    if (prev && prev !== tex && fadeMs > 0) {
+      // smooth cue change: the old picture stays underneath and fades out
+      this.bgMat.uniforms.uTexB.value = prev;
+      this.p.set('mixB', 1, 0);
+      this.p.set('mixB', 0, fadeMs);
+    }
     this.crisp = true; // 1:1 picture: no oversize margin, zoom, pan or tint (those resample / soften it)
     this.bg.margin = 1;
     this.bgTex = tex;
@@ -375,6 +393,7 @@ export class Look {
     u.uOrePulse.value = sp.orePulse;
     u.uFlicker.value = this.crisp ? 1 : flicker;
     u.uHasTex.value = this.p.get('tex');
+    u.uMixB.value = this.p.get('mixB');
     u.uZoom.value = this.crisp ? 1 : 1.0 + 0.03 * (1 + Math.sin(t * 0.021 + this.index));
     if (this.crisp) u.uPan.value.set(0, 0);
     else u.uPan.value.set(Math.sin(t * 0.013) * 0.008, Math.cos(t * 0.017) * 0.005);

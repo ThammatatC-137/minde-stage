@@ -350,7 +350,7 @@ export class Engine {
           const start = () => {
             if (rec.dead || this.current !== look) return;
             r.tex.needsUpdate = true;
-            look.setMedia(r.tex);
+            look.setMedia(r.tex, Math.min(2000, Math.max(600, this.state?.fxFadeMs ?? 800)));
             v.play().catch(() => {});
           };
           if (v.currentTime > 0.05) {
