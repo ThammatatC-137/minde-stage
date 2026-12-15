@@ -34,23 +34,23 @@ export const LOOKS = [
     embers: 0,
     dust: 0,
   },
-  // 2 Capital's Order — hope
+  // 2 Mine Entrance (new video set): plain black, the video is the picture
   {
-    style: 1,
-    colA: '#03060f',
-    colB: '#0e1d4a',
+    style: 9,
+    colA: '#000000',
+    colB: '#000000',
     accent: AMBER,
     accent2: '#4f8dff',
     params: [0, 0, 0, 0],
-    lamp: [0, 0.1],
-    fogCol: '#1b2a55',
-    shafts: { color: '#5d86ff', strength: 0.18, slope: 0.0, freq: 5 },
+    lamp: [0, 0],
+    fogCol: '#101010',
+    shafts: { color: '#000000', strength: 0, slope: 0, freq: 1 },
     frame: false,
-    glows: { ore: 0, crystal: 6, crystalColor: '#5f8cff' },
-    overlays: [{ name: 'dust_light', z: -7, amt: 0.4 }],
+    glows: { ore: 0, crystal: 0 },
+    overlays: [],
     oreUv: null,
     embers: 0,
-    dust: 0.6,
+    dust: 0,
   },
   // 3 Into the Mine — tension / teamwork
   {
