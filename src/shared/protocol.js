@@ -83,6 +83,7 @@ export function makeInitialState() {
     gems: makeGemState(), // interactive gems settings (shared/gems.js)
     videoLoop: null, // null = the cue's own setting; true / false = operator override for the live video
     order: null, // running order: scene indexes (null = natural order)
+    covers: {}, // scene index -> uploaded cover picture (operator scene button)
     custom: [], // scenes added by the operator (shared/custom.js)
   };
 }

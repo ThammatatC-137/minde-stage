@@ -75,6 +75,23 @@ export class SceneSwitcher {
     this.hiddenRow.classList.toggle('show', on);
   }
 
+  pickCover(index, ev) {
+    if (ev?.shiftKey) return this.show.setCover(index, null);
+    const inp = h('input', { type: 'file', accept: '.jpg,.jpeg,.png,.webp,image/*' });
+    inp.addEventListener('change', async () => {
+      const f = inp.files[0];
+      if (!f) return;
+      try {
+        const m = await uploadMedia(f);
+        if (m.type !== 'image') throw new Error('หน้าปกต้องเป็นรูปภาพ');
+        this.show.setCover(index, m.file);
+      } catch (err) {
+        alert(err.message || err);
+      }
+    });
+    inp.click();
+  }
+
   buildAddForm() {
     const name = h('input', { class: 'inp', type: 'text', placeholder: 'ชื่อฉาก', maxlength: 40 });
     const color = h('input', { type: 'color', value: '#4fb3c8', title: 'สีของฉาก' });
@@ -107,10 +124,11 @@ export class SceneSwitcher {
     const order = sceneOrder(s.state);
     this.sceneBtns = [];
     const ctl = (txt, title, fn) =>
-      h('span', { class: 'sb-ed-btn', role: 'button', title, onclick: (e) => { e.stopPropagation(); fn(); } }, txt);
+      h('span', { class: 'sb-ed-btn', role: 'button', title, onclick: (e) => { e.stopPropagation(); fn(e); } }, txt);
     order.forEach((i, pos) => {
       const sc = SCENES[i];
-      const thumb = sc.media?.type === 'image' ? `./scenes/${sc.media.file}` : sc.custom ? '' : `./scenes/${sc.image}.jpg`;
+      const cover = s.state.covers?.[i];
+      const thumb = cover ? `./scenes/${cover}` : sc.cover ? `./scenes/${sc.cover}` : sc.media?.type === 'image' ? `./scenes/${sc.media.file}` : sc.custom ? '' : `./scenes/${sc.image}.jpg`;
       const b = h(
         'button',
         {
@@ -124,7 +142,7 @@ export class SceneSwitcher {
         h('span', { class: 'sb-live' }, 'LIVE'),
         h('span', { class: 'sb-text' }, h('b', {}, sc.th), h('small', {}, [sc.en, sc.moodTh].filter(Boolean).join(' · '))),
         h('span', { class: 'sb-prog' }, h('i')),
-        h('span', { class: 'sb-ed' }, ctl('◀', 'เลื่อนขึ้น', () => s.moveScene(i, -1)), ctl('▶', 'เลื่อนลง', () => s.moveScene(i, 1)), ctl('✕', 'เอาออกจากลำดับ', () => s.removeScene(i))),
+        h('span', { class: 'sb-ed' }, ctl('🖼', 'เปลี่ยนหน้าปกฉาก (ภาพ) — คลิกขวา/Shift = คืนค่าเดิม', (e) => this.pickCover(i, e)), ctl('◀', 'เลื่อนขึ้น', () => s.moveScene(i, -1)), ctl('▶', 'เลื่อนลง', () => s.moveScene(i, 1)), ctl('✕', 'เอาออกจากลำดับ', () => s.removeScene(i))),
       );
       b._scene = i;
       this.sceneBtns.push(b);

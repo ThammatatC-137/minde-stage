@@ -15,7 +15,7 @@ const DIG_STEP = 4;
  *   'log'     { kind, text }                   something worth logging
  */
 // every action that changes what the audience sees: refused while this page is on standby
-const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam', 'setVideoLoop', 'addScene', 'moveScene', 'removeScene', 'restoreScene'];
+const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam', 'setVideoLoop', 'addScene', 'moveScene', 'removeScene', 'restoreScene', 'setCover'];
 
 export class Show extends EventTarget {
   constructor(channel, lock = null) {
@@ -175,10 +175,11 @@ export class Show extends EventTarget {
 
   resetShow() {
     const keep = this.state.seq;
-    const { gems, order, custom } = this.state;
+    const { gems, order, custom, covers } = this.state;
     this.state = makeInitialState();
     this.state.order = order;
     this.state.custom = custom;
+    this.state.covers = covers || {};
     this.state.seq = keep;
     if (gems) this.state.gems = { ...gems, drop: null }; // gem settings are operator preferences, not show progress
     this.state.fxFadeMs = 2000;
@@ -317,6 +318,16 @@ export class Show extends EventTarget {
   /** take a scene out of the running order (it can be put back) */
   removeScene(index) {
     this.state.order = sceneOrder(this.state).filter((i) => i !== index);
+    this.commit('scenes', { immediateSave: true });
+    return true;
+  }
+
+  /** cover picture of a scene button (file = 'user/x.jpg', or null = back to the default) */
+  setCover(index, file) {
+    const covers = { ...(this.state.covers || {}) };
+    if (file) covers[index] = file;
+    else delete covers[index];
+    this.state.covers = covers;
     this.commit('scenes', { immediateSave: true });
     return true;
   }

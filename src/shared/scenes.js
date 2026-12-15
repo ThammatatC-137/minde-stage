@@ -74,6 +74,7 @@ export const SCENES = [
     moodTh: 'สิ้นหวัง',
     color: '#8a93a6',
     image: 's01_city',
+    cover: 'video/cue1_poster.jpg', // scene button picture (frame of the new map video)
     detection: 'none',
     fx: { dimmer: 90, intensity: 60, fadeTime: 4, crack: 0, tremor: 0, thermal: false, oreGlow: 15, fog: 60 },
     audio: [
