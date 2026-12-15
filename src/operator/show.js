@@ -1,0 +1,292 @@
+import { SCENES, FX_DEFAULTS, cueAt } from '../shared/scenes.js';
+import { makeInitialState, loadState, saveState } from '../shared/protocol.js';
+import { mergeGemState } from '../shared/gems.js';
+
+const PREFS_KEY = 'minde-stage:operator-prefs';
+const SWITCH_DEBOUNCE_MS = 250; // guards against accidental double clicks / key repeats
+const DIG_STEP = 4;
+
+/**
+ * Show controller — owns the show state, applies cues, and broadcasts state.
+ * Events (EventTarget):
+ *   'change'  { reason }                     any state change (UI refresh)
+ *   'cue'     { scene, cue, prevScene, source } a cue fired (audio + log)
+ *   'log'     { kind, text }                   something worth logging
+ */
+// every action that changes what the audience sees: refused while this page is on standby
+const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam'];
+
+export class Show extends EventTarget {
+  constructor(channel, lock = null) {
+    super();
+    this.channel = channel;
+    this.lock = lock; // OperatorLock: standby pages change nothing (round 7)
+    this._guardLog = 0;
+    for (const m of GUARDED) {
+      const f = this[m].bind(this);
+      this[m] = (...args) => (this.guard() ? f(...args) : false);
+    }
+    this.state = loadState() || makeInitialState();
+    this.lastSwitch = 0;
+    // Sounds are fully manual by default: nothing plays unless the operator presses play
+    // (autoAudio ON is an opt-in switch in the audio panel). The v2 flag resets older saved "ON".
+    this.prefs = { useCueFades: true, autoAudio: false, audioManualV2: false };
+    try {
+      Object.assign(this.prefs, JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'));
+    } catch {
+      /* ignore */
+    }
+    if (!this.prefs.audioManualV2) {
+      this.prefs.autoAudio = false;
+      this.prefs.audioManualV2 = true;
+      localStorage.setItem(PREFS_KEY, JSON.stringify(this.prefs));
+    }
+    this._saveTimer = 0;
+  }
+
+  get active() {
+    return !this.lock || this.lock.active;
+  }
+
+  guard() {
+    if (this.active) return true;
+    const now = performance.now();
+    if (now - this._guardLog > 2000) {
+      this._guardLog = now;
+      this.log('sys', 'หน้านี้เป็นหน้าสำรอง — ไม่ส่งคำสั่ง (กด "ใช้หน้านี้เป็นหน้าหลัก" ก่อน)');
+    }
+    return false;
+  }
+
+  /** a page that takes over continues from what the outputs show now (no cue, no audio) */
+  adopt(state) {
+    if (!state || state.v !== 1) return;
+    const keepSeq = Math.max(this.state.seq || 0, state.seq || 0);
+    this.state = { ...this.state, ...state, seq: keepSeq };
+    saveState(this.state);
+    this.dispatchEvent(new CustomEvent('change', { detail: { reason: 'adopt' } }));
+  }
+
+  get pos() {
+    return this.state.scene < 0 ? null : { scene: this.state.scene, cue: this.state.cue };
+  }
+  get scene() {
+    return SCENES[this.state.scene] || null;
+  }
+  get cue() {
+    return cueAt(this.state.scene, this.state.cue);
+  }
+
+  savePrefs() {
+    localStorage.setItem(PREFS_KEY, JSON.stringify(this.prefs));
+  }
+
+  /** broadcast + persist (persist throttled for slider drags) */
+  commit(reason = 'update', { immediateSave = false } = {}) {
+    if (!this.active) return; // (guarded above; defence in depth)
+    this.state.seq++;
+    this.channel.post({ type: 'state', state: this.state });
+    clearTimeout(this._saveTimer);
+    if (immediateSave) saveState(this.state);
+    else this._saveTimer = setTimeout(() => saveState(this.state), 120);
+    this.dispatchEvent(new CustomEvent('change', { detail: { reason } }));
+  }
+
+  broadcast() {
+    if (!this.active) return;
+    this.channel.post({ type: 'state', state: this.state });
+  }
+
+  log(kind, text) {
+    this.dispatchEvent(new CustomEvent('log', { detail: { kind, text } }));
+  }
+
+  /* ------------------------------ cues ------------------------------ */
+
+  fire(pos, source = 'go') {
+    if (!pos) return;
+    const scene = SCENES[pos.scene];
+    const cue = scene && scene.cues[pos.cue];
+    if (!cue) return;
+    const s = this.state;
+    const prevScene = s.scene;
+    const now = Date.now();
+    if (pos.scene !== s.scene) {
+      s.sceneStartedAt = now;
+      if (pos.scene === 5 && prevScene !== 5) s.vote = { one: 0, more: 0 };
+    }
+    // Moving forward inside a scene keeps live tweaks and layers the new cue(s) on top.
+    // Entering a scene / going back rebuilds fx from scene defaults + cues up to this one.
+    const from = pos.scene !== prevScene || pos.cue < s.cue ? 0 : Math.min(pos.cue, s.cue + 1);
+    const prevCrack = s.fx.crack || 0;
+    const forward = prevScene >= 0 && (pos.scene > prevScene || (pos.scene === prevScene && pos.cue >= s.cue));
+    if (from === 0) s.fx = { ...FX_DEFAULTS, ...scene.fx };
+    for (let i = from; i <= pos.cue; i++) Object.assign(s.fx, scene.cues[i].fx || {});
+    // cracks only grow while the show moves forward (digs in scene 7 carry into the collapse);
+    // a scene whose default is 0 (no cracks) still starts clean
+    if (forward && (scene.fx.crack || 0) > 0) s.fx.crack = Math.max(s.fx.crack || 0, prevCrack);
+
+    const fadeSec = this.prefs.useCueFades && cue.fxFade != null ? cue.fxFade : s.fx.fadeTime;
+    s.fxFadeMs = Math.round(fadeSec * 1000);
+    s.scene = pos.scene;
+    s.cue = pos.cue;
+    s.cueStartedAt = now;
+    this.commit('cue', { immediateSave: true });
+    this.log('cue', `${cue.id} ${cue.th} · ${cue.en}  (${source}, fade ${fadeSec.toFixed(1)}s)`);
+    this.dispatchEvent(new CustomEvent('cue', { detail: { scene: pos.scene, cue: pos.cue, prevScene, source } }));
+  }
+
+  /** One click on a scene button: that scene goes live now (cue 1, with its fade). */
+  switchScene(index, source = 'scene button') {
+    if (!SCENES[index]) return false;
+    const now = performance.now();
+    if (now - this.lastSwitch < SWITCH_DEBOUNCE_MS) return false;
+    this.lastSwitch = now;
+    this.state.cueManual = false;
+    this.fire({ scene: index, cue: 0 }, source);
+    return true;
+  }
+
+  /** One click on a sub-cue button of the live scene. */
+  fireCue(cueIndex, source = 'cue button') {
+    const scene = this.scene;
+    if (!scene || !scene.cues[cueIndex]) return false;
+    const now = performance.now();
+    if (now - this.lastSwitch < SWITCH_DEBOUNCE_MS) return false;
+    this.lastSwitch = now;
+    this.state.cueManual = true;
+    this.fire({ scene: this.state.scene, cue: cueIndex }, source);
+    return true;
+  }
+
+  /** ←/→ : previous / next sub-cue inside the live scene (never leaves the scene). */
+  stepCue(dir) {
+    if (this.state.scene < 0) return false;
+    const n = this.state.cue + dir;
+    if (n < 0 || n >= this.scene.cues.length) {
+      this.log('sys', dir > 0 ? 'คิวสุดท้ายของฉากนี้แล้ว · last sub-cue' : 'คิวแรกของฉากนี้แล้ว · first sub-cue');
+      return false;
+    }
+    return this.fireCue(n, dir > 0 ? '→' : '←');
+  }
+
+  resetShow() {
+    const keep = this.state.seq;
+    const gems = this.state.gems;
+    this.state = makeInitialState();
+    this.state.seq = keep;
+    if (gems) this.state.gems = { ...gems, drop: null }; // gem settings are operator preferences, not show progress
+    this.state.fxFadeMs = 2000;
+    this.commit('reset', { immediateSave: true });
+    this.log('sys', 'รีเซ็ตการแสดง → Pre-show (จอดำ)');
+  }
+
+  /* ------------------------------ fx ------------------------------ */
+
+  setFx(key, value, { log = false, fadeMs = 250 } = {}) {
+    this.state.fx[key] = value;
+    if (key !== 'fadeTime') this.state.fxFadeMs = fadeMs;
+    this.commit('fx');
+    if (log) this.log('fx', `${key} = ${typeof value === 'boolean' ? (value ? 'ON' : 'OFF') : value}`);
+  }
+
+  resetSceneFx() {
+    const scene = this.scene;
+    if (!scene) return;
+    const fx = { ...FX_DEFAULTS, ...scene.fx };
+    for (let i = 0; i <= this.state.cue; i++) Object.assign(fx, scene.cues[i].fx || {});
+    this.state.fx = fx;
+    this.state.fxFadeMs = 800;
+    this.commit('fx');
+    this.log('fx', `รีเซ็ตเอฟเฟกต์เป็นค่าของคิว ${this.cue?.id}`);
+  }
+
+  toggleBlackout() {
+    const s = this.state;
+    s.blackout = !s.blackout;
+    s.blackoutFadeMs = Math.round(Math.min(5, Math.max(0.3, s.fx.fadeTime)) * 1000);
+    this.commit('blackout', { immediateSave: true });
+    this.log('cue', s.blackout ? `BLACKOUT ON (fade ${(s.blackoutFadeMs / 1000).toFixed(1)}s)` : 'BLACKOUT OFF');
+  }
+
+  pulse(name) {
+    const p = this.state.pulses[name] || { n: 0, t: 0 };
+    this.state.pulses[name] = { n: p.n + 1, t: Date.now() };
+    this.commit('pulse');
+  }
+
+  dig(source = 'manual') {
+    const c = Math.min(100, (this.state.fx.crack || 0) + DIG_STEP);
+    this.state.fx.crack = c;
+    this.state.fxFadeMs = 400;
+    const p = this.state.pulses.dig;
+    this.state.pulses.dig = { n: p.n + 1, t: Date.now() };
+    this.commit('fx');
+    this.log('det', `+ ขุด (${source}) → crack ${c}%`);
+  }
+
+  /** take cracks back (operator mistake / replaying the scene): −DIG_STEP per press, never below 0 */
+  undig(source = 'manual') {
+    const c = Math.max(0, Math.round((this.state.fx.crack || 0) - DIG_STEP));
+    this.state.fx.crack = c;
+    this.state.fxFadeMs = 600;
+    this.commit('fx');
+    this.log('det', `− ลดรอยร้าว (${source}) → crack ${c}%`);
+  }
+
+  vote(side, delta = 1) {
+    const v = this.state.vote;
+    v[side] = Math.max(0, (v[side] || 0) + delta);
+    this.commit('vote');
+    this.log('det', `โหวต ${side === 'one' ? 'หนึ่งก้อน' : 'ขุดเพิ่ม'} ${delta > 0 ? '+' : ''}${delta} → ${v.one} : ${v.more}`);
+  }
+
+  resetVote() {
+    this.state.vote = { one: 0, more: 0 };
+    this.commit('vote');
+    this.log('det', 'รีเซ็ตคะแนนโหวต');
+  }
+
+  setCaptions(on) {
+    this.state.captions = on;
+    this.commit('captions');
+    this.log('sys', `ข้อความบนจอ ${on ? 'ON' : 'OFF'}`);
+  }
+
+  /* ------------------------------ gems (visual toy, never a cue) ------------------------------ */
+
+  setGems(patch, logText) {
+    this.state.gems = mergeGemState({ ...this.state.gems, ...patch });
+    this.commit('gems');
+    if (logText) this.log('fx', `อัญมณี · ${logText}`);
+  }
+
+  gemReset() {
+    const g = mergeGemState(this.state.gems);
+    this.setGems({ reset: (g.reset || 0) + 1, drop: null }, 'วางใหม่ (respawn)');
+  }
+
+  gemDrop(x, y) {
+    const g = mergeGemState(this.state.gems);
+    this.setGems({ drop: { n: (g.drop?.n || 0) + 1, t: Date.now(), x: +x.toFixed(3), y: +y.toFixed(3) } }, `วางที่ x ${x.toFixed(2)} y ${y.toFixed(2)}`);
+  }
+
+  /** โหมดประสิทธิภาพ: does not touch scenes, cues, sounds or the saved per-scene model plan */
+  setPerf(on) {
+    this.state.perf = !!on;
+    this.commit('perf', { immediateSave: true });
+    this.log('sys', on ? 'โหมดประสิทธิภาพ ON — ภาพฉายเบาลง · กล้อง 480p · โมเดลเดียวต่อฉาก' : 'โหมดประสิทธิภาพ OFF');
+  }
+
+  setSelfCam(on) {
+    this.state.selfCam = !!on;
+    this.commit('self');
+    this.log('sys', `ตัวเราในฉาก ${on ? 'ON' : 'OFF'}`);
+  }
+
+  setTorchTest(on) {
+    this.state.torchTest = on;
+    this.commit('torch');
+    this.log('sys', `จุดทดสอบไฟฉายบนจอ ${on ? 'ON' : 'OFF'}`);
+  }
+}

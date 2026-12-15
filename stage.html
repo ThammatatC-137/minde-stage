@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%2307070a%22/%3E%3Cpath d=%22M32 8 46 30 32 56 18 30Z%22 fill=%22%23e8a33c%22/%3E%3Cpath d=%22M32 8 46 30 32 36 18 30Z%22 fill=%22%23ffb347%22/%3E%3C/svg%3E" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>MIN(D)E — Output</title>
+</head>
+<body class="stage">
+  <canvas id="gl"></canvas>
+
+  <div id="captions" class="captions">
+    <div id="holo" class="holo" aria-live="polite">
+      <div class="holo-frame">
+        <div class="holo-kicker"></div>
+        <div class="holo-th"></div>
+        <div class="holo-en"></div>
+      </div>
+    </div>
+
+    <div id="vote" class="vote">
+      <div class="vote-title">โหวต · THE VOTE</div>
+      <div class="vote-row" id="vote-one">
+        <span class="vote-label">หนึ่งก้อน <small>ONE PIECE</small></span>
+        <span class="vote-bar"><i></i></span>
+        <span class="vote-n" id="vote-one-n">0</span>
+      </div>
+      <div class="vote-row more" id="vote-more">
+        <span class="vote-label">ขุดเพิ่ม <small>DIG MORE</small></span>
+        <span class="vote-bar"><i></i></span>
+        <span class="vote-n" id="vote-more-n">0</span>
+      </div>
+    </div>
+
+    <div id="scanhud" class="scanhud">
+      <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+      <div class="hud-top">THERMAL SCAN · ภาพความร้อน</div>
+      <div class="hud-read"><span id="hud-ore">SCANNING</span><b id="hud-temp">14.0°C</b></div>
+      <div class="hud-legend"><span>COLD</span><i></i><span>HOT</span></div>
+      <div class="hud-cross"></div>
+    </div>
+  </div>
+
+  <div class="torch-cross" id="tx0"><b>1</b></div>
+  <div class="torch-cross" id="tx1"><b>2</b></div>
+
+  <div id="hint" class="hint">
+    <div class="hint-mark">MIN(D)E</div>
+    <div class="hint-screen" id="hint-screen">Backdrop</div>
+    <button id="hint-fs" class="hint-btn" type="button">⛶ เต็มจอ · Fullscreen</button>
+    <div class="hint-sync" id="hint-sync"></div>
+    <div class="hint-keys">ลากหน้าต่างนี้ไปที่จอโปรเจกเตอร์ แล้วกด <kbd>F</kbd> หรือ ดับเบิลคลิก · <kbd>D</kbd> = FPS</div>
+  </div>
+
+  <pre id="debug" class="debug" hidden></pre>
+  <div id="fatal" class="fatal" hidden></div>
+
+  <script type="module" src="./src/stage/main.js"></script>
+</body>
+</html>

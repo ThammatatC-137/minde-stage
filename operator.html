@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2212%22 fill=%22%2307070a%22/%3E%3Cpath d=%22M32 8 46 30 32 56 18 30Z%22 fill=%22%23e8a33c%22/%3E%3Cpath d=%22M32 8 46 30 32 36 18 30Z%22 fill=%22%23ffb347%22/%3E%3C/svg%3E" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <title>MIN(D)E — Operator</title>
+</head>
+<body class="op">
+  <header class="topbar">
+    <div class="brand">
+      <div class="wordmark">MIN<span class="d">(D)</span>E</div>
+      <div class="tagline">Dig to Rebuild or Dig to Destroy?<small>SHOW CONTROL</small></div>
+    </div>
+
+    <div class="clocks">
+      <div class="clock main">
+        <label>SHOW · เวลาการแสดง</label>
+        <div class="clock-row">
+          <b id="clock-val">00:00:00</b>
+          <button id="clock-start" class="clock-btn" title="เริ่ม / หยุดนาฬิกา">▶</button>
+          <button id="clock-reset" class="clock-btn" title="รีเซ็ตนาฬิกา">↺</button>
+        </div>
+      </div>
+      <div class="clock"><label>SCENE · ฉากนี้</label><b id="scene-clock">--:--</b></div>
+      <div class="clock"><label>CUE · คิวนี้</label><b id="cue-clock">--:--</b></div>
+    </div>
+
+    <div class="outputs" id="outputs"></div>
+  </header>
+
+  <main class="grid">
+    <section class="col col-left">
+      <div class="panel scenes-panel">
+        <div class="panel-head"><h2>ฉาก <small>SCENES</small></h2><span class="hint-txt">คลิกเดียว = ขึ้นจอทันที · ปุ่ม 1–8</span></div>
+        <div class="scene-grid" id="scene-grid"></div>
+      </div>
+      <div class="panel subcue-panel">
+        <div class="panel-head"><h2 id="subcue-title">คิวย่อย · SUB-CUES</h2><span class="hint-txt">← →</span></div>
+        <div class="subcues" id="subcues"></div>
+      </div>
+      <div class="transport2" id="transport"></div>
+    </section>
+
+    <section class="col col-center">
+      <div class="monitors">
+        <div class="panel program">
+          <div class="pane-head">
+            <span class="mon-tag pgm">PGM</span>
+            <span id="program-label" class="prog-label"></span>
+            <span id="program-badge" class="badge">STANDBY</span>
+            <button id="program-reload" class="mini" title="โหลดจอพรีวิวใหม่">⟳</button>
+          </div>
+          <div class="screen-wrap pgm-wrap" id="pgm-wrap"><iframe id="program-frame" title="Program monitor" tabindex="-1"></iframe></div>
+          <div class="mon-bar" id="pgm-bar"></div>
+        </div>
+        <div class="panel cam" id="cam-panel">
+          <div class="pane-head">
+            <span class="mon-tag cam">CAM</span>
+            <span class="prog-label cam-stats"></span>
+            <span class="badge cam-badge">OFF</span>
+          </div>
+          <div class="screen-wrap cam-wrap">
+            <video class="cam-video" muted playsinline></video>
+            <canvas class="cam-overlay"></canvas>
+            <div class="cam-placeholder"></div>
+          </div>
+          <div class="mon-bar cam-bar"></div>
+        </div>
+      </div>
+      <div class="bottom-row">
+        <div class="panel audio" id="audio"></div>
+        <div class="panel log" id="log"></div>
+      </div>
+    </section>
+
+    <section class="col col-right">
+      <div class="panel effects" id="effects"></div>
+      <div class="panel detection" id="triggers"></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span><kbd>1</kbd>–<kbd>8</kbd> เปลี่ยนฉาก</span>
+    <span><kbd>←</kbd><kbd>→</kbd> คิวย่อยก่อนหน้า / ถัดไป</span>
+    <span><kbd>B</kbd> Blackout</span>
+    <span><kbd>T</kbd> ภาพความร้อน</span>
+    <span><kbd>X</kbd> + ขุด</span>
+    <span><kbd>Z</kbd> − ลด</span>
+    <span><kbd>Esc</kbd> หยุดเสียงทั้งหมด</span>
+    <span class="sep"></span>
+    <span class="dim">ลากเมาส์บน PGM / CAM = เลื่อนไฟฉาย · จอแสดงผล: <kbd>F</kbd> เต็มจอ <kbd>D</kbd> FPS</span>
+  </footer>
+
+  <script type="module" src="./src/operator/main.js"></script>
+</body>
+</html>

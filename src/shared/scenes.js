@@ -1,0 +1,525 @@
+/**
+ * MIN(D)E — show configuration (single source of truth).
+ *
+ * Every scene defines:
+ *  - id / num / th / en / mood        labels shown on the operator console
+ *  - color                            mood colour used for colour-coding the cue list
+ *  - image                            background image base name in public/scenes/ (sNN_*.jpg|png)
+ *  - detection                        default detection mode: none | hand | body | dig | thermal
+ *  - fx                               effect defaults applied when the scene is entered
+ *  - audio                            cue sounds (public/audio/<file>.mp3)
+ *  - cues                             sub-cues, each fired with one click (or ←/→)
+ *
+ * Every cue may define:
+ *  - note      operator note (what to wait for)
+ *  - fx        partial fx overrides applied when the cue fires
+ *  - fxFade    seconds over which the outputs ease to the cue's fx (default = fade time)
+ *  - stage     look modifiers read by the outputs (see src/stage/looks.js)
+ *  - audio     sound ids auto-played when the cue fires (if auto-audio is on)
+ *  - stopAudio sound ids faded out when the cue fires
+ */
+
+export const DETECTION_MODES = [
+  { id: 'none', th: 'ไม่ใช้', en: 'None' },
+  { id: 'hand', th: 'มือ', en: 'Hand' },
+  { id: 'body', th: 'ร่างกาย', en: 'Body' },
+  { id: 'dig', th: 'ท่าขุด', en: 'Dig-motion' },
+  { id: 'thermal', th: 'ความร้อน', en: 'Thermal' },
+];
+
+/** Default live effect values (also the shape of state.fx). */
+export const FX_DEFAULTS = {
+  dimmer: 100, // master dimmer 0–100 %
+  intensity: 70, // global FX intensity 0–100 %
+  fadeTime: 3, // seconds for crossfades / cue transitions
+  crack: 0, // crack network 0–100 %
+  tremor: 0, // shake 0–100 %
+  thermal: false, // thermal camera post-process
+  oreGlow: 40, // ore / crystal glow 0–100 %
+  fog: 40, // fog / dust density 0–100 %
+  // hand torch (camera / mouse driven light pools on the backdrop)
+  torch: false, // torch effect on/off
+  torchDark: 70, // how dark the rest of the frame gets 0–100 %
+  torchRadius: 22, // light pool radius, % of frame height
+  torchSoft: 60, // edge softness 0–100 %
+  torchIntensity: 70, // brightness of the pool 0–100 %
+};
+
+export const TORCH_SPEC = [
+  { key: 'torchDark', th: 'ความมืดรอบไฟ', en: 'Darkness of the rest', min: 0, max: 100, step: 1, unit: '%' },
+  { key: 'torchRadius', th: 'รัศมีไฟ', en: 'Light radius', min: 5, max: 60, step: 1, unit: '%' },
+  { key: 'torchSoft', th: 'ความนุ่มขอบ', en: 'Softness', min: 0, max: 100, step: 1, unit: '%' },
+  { key: 'torchIntensity', th: 'ความสว่างไฟ', en: 'Intensity', min: 0, max: 100, step: 1, unit: '%' },
+];
+
+export const FX_SPEC = [
+  { key: 'dimmer', th: 'มาสเตอร์ดิมเมอร์', en: 'Master dimmer', min: 0, max: 100, step: 1, unit: '%' },
+  { key: 'intensity', th: 'ความแรงเอฟเฟกต์', en: 'FX intensity', min: 0, max: 100, step: 1, unit: '%' },
+  { key: 'fadeTime', th: 'เวลาเฟด', en: 'Fade time', min: 0, max: 12, step: 0.1, unit: 's' },
+  { key: 'crack', th: 'รอยร้าว', en: 'Crack level', min: 0, max: 100, step: 1, unit: '%' },
+  { key: 'tremor', th: 'แรงสั่น', en: 'Tremor / shake', min: 0, max: 100, step: 1, unit: '%' },
+  { key: 'oreGlow', th: 'แสงแร่', en: 'Ore glow', min: 0, max: 100, step: 1, unit: '%' },
+  { key: 'fog', th: 'หมอก / ฝุ่น', en: 'Fog / dust', min: 0, max: 100, step: 1, unit: '%' },
+];
+
+export const SCENES = [
+  {
+    id: 's01',
+    models: [], // camera models running together in this scene (shared/models.js)
+    hands: 1, // max hands for hand / gesture models
+    num: 1,
+    th: 'เมืองล่มสลาย',
+    en: 'Fallen City',
+    mood: 'despair',
+    moodTh: 'สิ้นหวัง',
+    color: '#8a93a6',
+    image: 's01_city',
+    detection: 'none',
+    fx: { dimmer: 90, intensity: 60, fadeTime: 4, crack: 0, tremor: 0, thermal: false, oreGlow: 15, fog: 60 },
+    audio: [
+      { id: 'amb_city', file: 'amb_city', th: 'บรรยากาศเมืองร้าง', en: 'Ruined city ambience', loop: true, vol: 0.7 },
+      { id: 'wind', file: 'wind', th: 'ลมหอน', en: 'Howling wind', loop: true, vol: 0.5 },
+    ],
+    cues: [
+      {
+        id: '1.1',
+        th: 'เปิดภาพเมือง',
+        en: 'City reveal',
+        note: 'รอไฟห้องดับสนิทและผู้ชมเงียบ → กดฉาก 1 เมืองจะค่อย ๆ ปรากฏ (เฟดเข้า 6 วินาที)',
+        fxFade: 6,
+        fx: { dimmer: 90 },
+        stage: { reveal: true },
+        audio: ['amb_city'],
+      },
+      {
+        id: '1.2',
+        th: 'กล้องลอยช้า',
+        en: 'Slow drift',
+        note: 'รอนักแสดงเดินเข้ามากลางเวที เริ่มบทพูดแรก "ทุกอย่างพังหมดแล้ว…" → กดคิวนี้',
+        fxFade: 8,
+        fx: { fog: 70 },
+        stage: { drift: 1.6, push: 0.8 },
+        audio: ['wind'],
+      },
+    ],
+  },
+  {
+    id: 's02',
+    models: [], // camera models running together in this scene (shared/models.js)
+    hands: 1, // max hands for hand / gesture models
+    num: 2,
+    th: 'คำสั่งจาก Capital',
+    en: "Capital's Order",
+    mood: 'hope',
+    moodTh: 'ความหวัง',
+    color: '#4fa3ff',
+    image: 's02_capital',
+    detection: 'none',
+    fx: { dimmer: 95, intensity: 70, fadeTime: 3, crack: 0, tremor: 0, thermal: false, oreGlow: 35, fog: 35 },
+    audio: [
+      { id: 'sfx_signal', file: 'sfx_signal', th: 'สัญญาณเข้า', en: 'Signal incoming', loop: false, vol: 0.8 },
+      { id: 'vo_announcement', file: 'vo_announcement', voice: true, th: 'ประกาศเสียง AI จาก Capital', en: 'AI announcement', loop: false, vol: 1 },
+      { id: 'amb_hum', file: 'amb_hum', th: 'เสียงฮัมดิจิทัล', en: 'Digital hum', loop: true, vol: 0.4 },
+    ],
+    cues: [
+      {
+        id: '2.1',
+        th: 'สัญญาณเข้า',
+        en: 'Signal incoming',
+        note: 'รอนักแสดงพูด "…ยังมีใครได้ยินไหม?" → กดคิวนี้ ภาพจะกระตุกเป็นสัญญาณรบกวน',
+        fxFade: 1.5,
+        manualOnly: true, // opening scene 2 shows it quiet; the signal fires only when this cue is pressed
+        stage: { signal: true, glitch: 1 },
+        audio: ['sfx_signal', 'amb_hum'],
+        stopAudio: ['amb_city', 'wind'],
+      },
+      {
+        id: '2.2',
+        th: 'การถ่ายทอดข้อความ',
+        en: 'Transmission',
+        note: 'กดพร้อมเสียงประกาศ AI → ข้อความโฮโลแกรมขึ้นจอ ให้นักแสดงหันมองจอ',
+        fxFade: 2,
+        stage: { holo: 'transmission', glitch: 0.35 },
+        audio: ['vo_announcement'],
+      },
+      {
+        id: '2.3',
+        th: 'มอบภารกิจ',
+        en: 'Mission given',
+        note: 'รอเสียงประกาศจบ "…เพื่อรักษาสมดุลของทุกสิ่ง" → กดคิวนี้ ขึ้นข้อความภารกิจ',
+        fxFade: 2,
+        fx: { oreGlow: 60 },
+        stage: { holo: 'mission', glitch: 0.15 },
+      },
+    ],
+  },
+  {
+    id: 's03',
+    // far actor, whole body in frame: torch from the body pose (raised arm, locked on one hand).
+    // 'hand' (hand landmarker) is still one click away in the chips / Models tab.
+    models: ['pose_hand'], // camera models running together in this scene (shared/models.js)
+    hands: 1, // max hands for hand / gesture models
+    num: 3,
+    th: 'เข้าเหมือง',
+    en: 'Into the Mine',
+    mood: 'tension',
+    moodTh: 'ตึงเครียด / ร่วมมือ',
+    color: '#c98a3a',
+    image: 's03_mine_entrance',
+    detection: 'thermal',
+    fx: { dimmer: 80, intensity: 70, fadeTime: 4, crack: 0, tremor: 0, thermal: false, oreGlow: 22, fog: 35, torch: true, torchDark: 84, torchRadius: 25, torchSoft: 62, torchIntensity: 90 },
+    audio: [
+      { id: 'amb_mine', file: 'amb_mine', th: 'บรรยากาศในเหมือง', en: 'Mine ambience', loop: true, vol: 0.7 },
+      { id: 'sfx_scan', file: 'sfx_scan', th: 'เสียงสแกนความร้อน', en: 'Thermal scan beep', loop: false, vol: 0.7 },
+      { id: 'vo_capital_info', file: 'vo_capital_info', voice: true, th: 'ข้อมูลจาก Capital', en: 'Capital info VO', loop: false, vol: 1 },
+    ],
+    cues: [
+      {
+        id: '3.1',
+        th: 'เดินเข้าอุโมงค์',
+        en: 'Enter tunnel',
+        note: 'รอทีมจับมือ/พยักหน้ากัน แล้วเริ่มเดิน → กดคิวนี้ กล้องจะค่อย ๆ เคลื่อนเข้าอุโมงค์',
+        fxFade: 5,
+        stage: { push: 2.2, drift: 1 },
+        audio: ['amb_mine'],
+        stopAudio: ['amb_hum'],
+      },
+      {
+        id: '3.2',
+        th: 'สแกนความร้อน',
+        en: 'Thermal scan',
+        note: 'รอนักแสดงยกเครื่องสแกน → กดคิวนี้ เปิดภาพความร้อน (พื้นที่เย็น = ฟ้า, แร่ = ร้อน)',
+        fxFade: 1.2,
+        fx: { thermal: true, oreGlow: 55 },
+        stage: { scanHud: true },
+        audio: ['sfx_scan'],
+      },
+      {
+        id: '3.3',
+        th: 'ข้อมูลจาก Capital',
+        en: 'Capital info',
+        note: 'กดพร้อมเสียง Capital แจ้งข้อมูลแร่ → ปิดภาพความร้อน ข้อความโฮโลขึ้น',
+        fxFade: 2,
+        fx: { thermal: false },
+        stage: { holo: 'info', glitch: 0.2 },
+        audio: ['vo_capital_info'],
+      },
+    ],
+  },
+  {
+    id: 's04',
+    models: ['hand'], // camera models running together in this scene (shared/models.js)
+    hands: 2, // max hands for hand / gesture models
+    num: 4,
+    th: 'อันตรายในเหมือง',
+    en: 'Dangers',
+    mood: 'fear',
+    moodTh: 'หวาดกลัว',
+    color: '#d0473f',
+    image: 's04_mine_danger',
+    detection: 'body',
+    fx: { dimmer: 75, intensity: 80, fadeTime: 3, crack: 0, tremor: 0, thermal: false, oreGlow: 25, fog: 55, torch: true, torchDark: 85, torchRadius: 20, torchSoft: 55, torchIntensity: 80 },
+    audio: [
+      { id: 'sfx_scorpions', file: 'sfx_scorpions', th: 'เสียงแมงป่อง', en: 'Scorpion skitter', loop: true, vol: 0.6 },
+      { id: 'sfx_snake', file: 'sfx_snake', th: 'งูขู่ฟ่อ', en: 'Snake hiss', loop: false, vol: 0.8 },
+      { id: 'sfx_bite', file: 'sfx_bite', th: 'งูฉก', en: 'Snake bite hit', loop: false, vol: 1 },
+    ],
+    cues: [
+      {
+        id: '4.1',
+        th: 'แมงป่อง',
+        en: 'Scorpions',
+        note: 'รอนักแสดงคนแรกหยุดเดินและชี้ลงพื้น → กดคิวนี้ ดวงตาสีแดงกะพริบในความมืด',
+        fxFade: 3,
+        stage: { eyes: 1 },
+        audio: ['sfx_scorpions'],
+      },
+      {
+        id: '4.2',
+        th: 'งูปรากฏ',
+        en: 'Snake appears',
+        note: 'รอทุกคนถอยหลังรวมกลุ่ม → กดคิวนี้ งูเลื้อยผ่านจอ',
+        fxFade: 2,
+        fx: { dimmer: 70 },
+        stage: { eyes: 0.4, snake: true },
+        audio: ['sfx_snake'],
+        stopAudio: ['sfx_scorpions'],
+      },
+      {
+        id: '4.3',
+        th: 'งูฉก!',
+        en: 'Snake bite',
+        note: 'กดตรงจังหวะที่นักแสดงร้อง/ล้ม → แฟลชแดง + จอสั่น',
+        fxFade: 0.3,
+        stage: { snake: true, bite: true },
+        audio: ['sfx_bite'],
+      },
+    ],
+  },
+  {
+    id: 's05',
+    models: ['gesture'], // camera models running together in this scene (shared/models.js)
+    hands: 2, // max hands for hand / gesture models
+    num: 5,
+    th: 'พบแร่และปาฏิหาริย์',
+    en: 'The Ore & the Miracle',
+    mood: 'miracle',
+    moodTh: 'จุดเปลี่ยน / ปาฏิหาริย์',
+    color: '#ffb347',
+    image: 's05_ore_chamber',
+    detection: 'hand',
+    fx: { dimmer: 90, intensity: 80, fadeTime: 4, crack: 0, tremor: 0, thermal: false, oreGlow: 55, fog: 40, torch: true, torchDark: 35, torchRadius: 28, torchSoft: 70, torchIntensity: 60 },
+    audio: [
+      { id: 'amb_ore', file: 'amb_ore', th: 'เสียงฮัมของแร่', en: 'Ore hum', loop: true, vol: 0.6 },
+      { id: 'sfx_miracle', file: 'sfx_miracle', th: 'ปาฏิหาริย์รักษา', en: 'Healing miracle', loop: false, vol: 1 },
+    ],
+    cues: [
+      {
+        id: '5.1',
+        th: 'พบแร่ (ภาพความร้อน)',
+        en: 'Ore found — thermal',
+        note: 'รอนักแสดงส่องเครื่องสแกนไปที่ผนัง → กดคิวนี้ ภาพความร้อน แร่ร้อนเรืองแสง',
+        fxFade: 2,
+        fx: { thermal: true, oreGlow: 100 },
+        stage: { scanHud: true, orePulse: 1.5 },
+        audio: ['amb_ore'],
+      },
+      {
+        id: '5.2',
+        th: 'ปาฏิหาริย์รักษา',
+        en: 'Healing miracle burst',
+        note: 'รอนักแสดงนำแร่แตะแผลงูกัด → กดคิวนี้ แสงอุ่นระเบิดออกจากกลางจอ',
+        fxFade: 1.5,
+        fx: { thermal: false, oreGlow: 65, fog: 30, torch: false },
+        stage: { miracle: true, orePulse: 1 },
+        audio: ['sfx_miracle'],
+      },
+    ],
+  },
+  {
+    id: 's06',
+    models: ['pose'], // camera models running together in this scene (shared/models.js)
+    hands: 2, // max hands for hand / gesture models
+    num: 6,
+    th: 'แตกคอ',
+    en: 'Divided',
+    mood: 'conflict',
+    moodTh: 'ขัดแย้ง',
+    color: '#b45ad6',
+    image: 's06_conflict',
+    detection: 'hand',
+    fx: { dimmer: 85, intensity: 70, fadeTime: 3, crack: 0, tremor: 0, thermal: false, oreGlow: 45, fog: 40 },
+    audio: [
+      { id: 'amb_tension', file: 'amb_tension', th: 'ดนตรีตึงเครียด', en: 'Tension drone', loop: true, vol: 0.6 },
+      { id: 'sfx_heartbeat', file: 'sfx_heartbeat', th: 'เสียงหัวใจเต้น', en: 'Heartbeat', loop: true, vol: 0.6 },
+    ],
+    cues: [
+      {
+        id: '6.1',
+        th: 'ทะเลาะกัน',
+        en: 'Argument',
+        note: 'รอประโยค "ถ้าเอาไปมากกว่านี้ เราจะรวย!" → กดคิวนี้ แสงแบ่งฝั่งอุ่น/เย็น',
+        fxFade: 3,
+        stage: { split: 1 },
+        audio: ['amb_tension'],
+        stopAudio: ['amb_ore'],
+      },
+      {
+        id: '6.2',
+        th: 'โหวต',
+        en: 'Vote — one piece vs dig more',
+        note: 'กดแล้วให้นักแสดง/ผู้ชมยกมือ ใช้ปุ่มโหวตในแผง Detection นับคะแนน',
+        fxFade: 2,
+        stage: { split: 1, vote: true },
+        audio: ['sfx_heartbeat'],
+      },
+      {
+        id: '6.3',
+        th: 'ความโลภชนะ',
+        en: 'Greed wins',
+        note: 'เมื่อฝ่ายขุดเพิ่มชนะ → กดคิวนี้ แสงทองแดงกลืนจอ',
+        fxFade: 3,
+        fx: { oreGlow: 60, crack: 10 },
+        stage: { greed: true },
+        stopAudio: ['sfx_heartbeat'],
+      },
+    ],
+  },
+  {
+    id: 's07',
+    models: ['gesture', 'segment', 'gem_hand'], // camera models running together in this scene (shared/models.js)
+    hands: 2, // max hands for hand / gesture models
+    num: 7,
+    th: 'ขุดเพิ่มและต่อสู้',
+    en: 'Dig & Fight',
+    mood: 'climax',
+    moodTh: 'จุดไคลแมกซ์',
+    color: '#ff7a2f',
+    image: 's07_digging',
+    detection: 'dig',
+    fx: { dimmer: 90, intensity: 85, fadeTime: 2, crack: 15, tremor: 10, thermal: false, oreGlow: 50, fog: 45 },
+    audio: [
+      { id: 'sfx_dig', file: 'sfx_dig', th: 'เสียงขุด', en: 'Digging loop', loop: true, vol: 0.7 },
+      { id: 'sfx_rumble', file: 'sfx_rumble', th: 'เสียงครืน', en: 'Rumble', loop: true, vol: 0.8 },
+      { id: 'sfx_fight', file: 'sfx_fight', th: 'เสียงต่อสู้', en: 'Fight hits', loop: false, vol: 0.9 },
+    ],
+    cues: [
+      {
+        id: '7.1',
+        th: 'เริ่มขุด',
+        en: 'Digging begins',
+        note: 'นักแสดงเริ่มท่าขุด → กดคิวนี้ แล้วกด "+ ขุด" ทุกจังหวะที่ขุด (หรือใช้กล้องตรวจท่าขุด)',
+        fxFade: 2,
+        stage: { sparks: 1 },
+        audio: ['sfx_dig'],
+        stopAudio: ['amb_tension'],
+      },
+      {
+        id: '7.2',
+        th: 'รอยร้าวลาม',
+        en: 'Cracks spread',
+        note: 'รอเสียงครืนแรก → กดคิวนี้ รอยร้าวขยายเอง + เริ่มสั่น',
+        fxFade: 8,
+        fx: { crack: 55, tremor: 25 },
+        stage: { sparks: 1 },
+        audio: ['sfx_rumble'],
+      },
+      {
+        id: '7.3',
+        th: 'ต่อสู้',
+        en: 'Fight',
+        note: 'รอนักแสดงคนแรกผลักอีกคน → กดคิวนี้ แสงกระพริบตามจังหวะต่อสู้',
+        fxFade: 2,
+        fx: { crack: 70, tremor: 40 },
+        stage: { sparks: 1.5, strobe: 0.6 },
+        audio: ['sfx_fight'],
+      },
+      {
+        id: '7.4',
+        th: 'แรงสั่นสูงสุด',
+        en: 'Tremor peak',
+        note: 'รอประโยค "หยุด!! เหมืองกำลังจะถล่ม" → กดคิวนี้ แรงสั่นสูงสุด หินร่วง',
+        fxFade: 3,
+        fx: { crack: 90, tremor: 80, fog: 60 },
+        stage: { sparks: 2, strobe: 0.3 },
+        stopAudio: ['sfx_dig'],
+      },
+    ],
+  },
+  {
+    id: 's08',
+    models: [], // camera models running together in this scene (shared/models.js)
+    hands: 1, // max hands for hand / gesture models
+    num: 8,
+    th: 'เหมืองถล่มและตอนจบ',
+    en: 'Collapse & Ending',
+    mood: 'loss',
+    moodTh: 'สูญเสีย',
+    color: '#6d6a8a',
+    image: 's08_collapse',
+    detection: 'none',
+    fx: { dimmer: 85, intensity: 90, fadeTime: 2, crack: 90, tremor: 100, thermal: false, oreGlow: 30, fog: 70 },
+    audio: [
+      { id: 'sfx_collapse', file: 'sfx_collapse', th: 'เหมืองถล่ม', en: 'Mine collapse', loop: false, vol: 1 },
+      { id: 'amb_dust', file: 'amb_dust', th: 'ความเงียบหลังถล่ม', en: 'Dust settles ambience', loop: true, vol: 0.5 },
+      { id: 'music_ending', file: 'music_ending', th: 'ดนตรีตอนจบ', en: 'Ending music', loop: false, vol: 0.9 },
+    ],
+    cues: [
+      {
+        id: '8.1',
+        th: 'เหมืองถล่ม!',
+        en: 'Collapse',
+        note: 'กดทันทีที่นักแสดงล้ม/วิ่งหนี → สั่นแรงสุด หินถล่ม ฝุ่นตลบ',
+        fxFade: 0.8,
+        fx: { crack: 100, tremor: 100, fog: 80 },
+        stage: { collapse: true, sparks: 1 },
+        audio: ['sfx_collapse'],
+        stopAudio: ['sfx_rumble', 'sfx_dig'],
+      },
+      {
+        id: '8.2',
+        th: 'ฝุ่นจาง',
+        en: 'Dust settles',
+        note: 'รอเสียงถล่มจบและนักแสดงนิ่ง → กดคิวนี้ แรงสั่นหยุด ฝุ่นค่อย ๆ จาง',
+        fxFade: 7,
+        fx: { tremor: 0, fog: 85, dimmer: 65, oreGlow: 15 },
+        stage: { settle: true },
+        audio: ['amb_dust'],
+      },
+      {
+        id: '8.3',
+        th: 'ผู้รอดชีวิตคนเดียว',
+        en: 'Lone survivor',
+        note: 'รอผู้รอดชีวิตลุกขึ้นยืนกลางเวที → กดคิวนี้ ลำแสงเดียวส่องลงมา',
+        fxFade: 6,
+        fx: { fog: 60, dimmer: 70 },
+        stage: { spot: 1, settle: true },
+        audio: ['music_ending'],
+      },
+      {
+        id: '8.4',
+        th: 'เฟดดำช้า ๆ',
+        en: 'Slow fade to black',
+        note: 'รอประโยคสุดท้ายจบ → กดคิวนี้ จอเฟดดำ 15 วินาที (จบการแสดง)',
+        fxFade: 15,
+        fx: { dimmer: 0 },
+        stage: { spot: 1, settle: true },
+        stopAudio: ['amb_dust'],
+      },
+    ],
+  },
+];
+
+/** Flattened cue list helpers */
+export function cueAt(sceneIndex, cueIndex) {
+  const s = SCENES[sceneIndex];
+  return s ? s.cues[cueIndex] || null : null;
+}
+
+/** Stage modifiers of the live cue; a manualOnly cue entered via its scene button stays quiet. */
+export function cueStageFor(state) {
+  const cue = cueAt(state.scene, state.cue);
+  if (!cue || (cue.manualOnly && !state.cueManual)) return {};
+  return cue.stage || {};
+}
+
+export function nextPos(pos) {
+  if (!pos || pos.scene < 0) return { scene: 0, cue: 0 };
+  const s = SCENES[pos.scene];
+  if (pos.cue + 1 < s.cues.length) return { scene: pos.scene, cue: pos.cue + 1 };
+  if (pos.scene + 1 < SCENES.length) return { scene: pos.scene + 1, cue: 0 };
+  return null; // end of show
+}
+
+export function prevPos(pos) {
+  if (!pos || pos.scene < 0) return null;
+  if (pos.cue > 0) return { scene: pos.scene, cue: pos.cue - 1 };
+  if (pos.scene > 0) return { scene: pos.scene - 1, cue: SCENES[pos.scene - 1].cues.length - 1 };
+  return null;
+}
+
+/** Collect every audio entry across scenes (by id). */
+export function allAudio() {
+  const out = [];
+  SCENES.forEach((s) => s.audio.forEach((a) => out.push({ ...a, scene: s.num })));
+  return out;
+}
+
+/** Hologram/caption text shown by outputs for stage.holo keys. */
+export const HOLO_TEXT = {
+  transmission: {
+    kicker: 'CAPITAL // TRANSMISSION',
+    th: 'เราต้องการแร่เพียงก้อนเดียว เพื่อรักษาสมดุลของทุกสิ่ง',
+    en: 'We need only one piece — to keep the balance of all.',
+  },
+  mission: {
+    kicker: 'MISSION ASSIGNED',
+    th: 'ภารกิจ: นำแร่รักษากลับมา 1 ก้อน',
+    en: 'Retrieve ONE healing mineral. Return to the Capital.',
+  },
+  info: {
+    kicker: 'CAPITAL // DATA LINK',
+    th: 'แร่มีอุณหภูมิสูงกว่าหินรอบข้าง — ตามความร้อนไป',
+    en: 'The ore runs hot. Follow the heat.',
+  },
+};
