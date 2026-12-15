@@ -219,6 +219,24 @@ export const LOOKS = [
     embers: 0,
     dust: 0,
   },
+  // 11 Scene 2.2 Giant Spider (video set): plain black, the video is the picture
+  {
+    style: 9,
+    colA: '#000000',
+    colB: '#000000',
+    accent: '#c9a45c',
+    accent2: '#c9a45c',
+    params: [0, 0, 0, 0],
+    lamp: [0, 0],
+    fogCol: '#101010',
+    shafts: { color: '#000000', strength: 0, slope: 0, freq: 1 },
+    frame: false,
+    glows: { ore: 0, crystal: 0 },
+    overlays: [],
+    oreUv: null,
+    embers: 0,
+    dust: 0,
+  },
 ];
 
 /**

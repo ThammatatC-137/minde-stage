@@ -578,6 +578,45 @@ export const SCENES = [
       },
     ],
   },
+  {
+    id: 's03sp2',
+    after: 9, // sits right after the Spider Nest scene (2.1) in the default running order
+    models: [],
+    hands: 1,
+    num: '2.2',
+    th: 'แมงมุมยักษ์',
+    en: 'Giant Spider',
+    mood: 'fear',
+    moodTh: 'หวาดกลัว',
+    color: '#c9a45c',
+    image: null, // video set: no old picture behind it
+    cover: 'video/s3sp2_poster.jpg',
+    detection: 'none',
+    fx: { dimmer: 100, intensity: 60, fadeTime: 3, crack: 0, tremor: 0, thermal: false, oreGlow: 0, fog: 0 },
+    audio: [],
+    cues: [
+      {
+        id: 'SP2.1',
+        th: 'แมงมุมปรากฏตัว',
+        en: 'Spider reveal',
+        note: 'เล่นครั้งเดียวแล้วค้างภาพสุดท้าย (แมงมุม) · เปิดวนซ้ำได้ที่ปุ่มใต้คิว',
+        fxFade: 1.5,
+        fx: {},
+        stage: { drift: 0, video: 'video/s3sp2_cue1_reveal', loop: false },
+        audio: [],
+      },
+      {
+        id: 'SP2.2',
+        th: 'แมงมุมยักษ์ (วนซ้ำ)',
+        en: 'Giant spider loop',
+        note: 'แมงมุมขยับ วนซ้ำ · ปิดวนซ้ำได้ที่ปุ่มใต้คิว',
+        fxFade: 1.5,
+        fx: {},
+        stage: { drift: 0, video: 'video/s3sp2_cue2_spider_loop', loop: true },
+        audio: [],
+      },
+    ],
+  },
 ];
 
 /** Flattened cue list helpers */
