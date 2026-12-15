@@ -310,6 +310,7 @@ export class Engine {
     }
     this.gems?.setState(state, initial);
     this.state = state;
+    if (!this.vpool) this.preloadVideos();
     this.syncMedia(state);
   }
 
@@ -339,26 +340,25 @@ export class Engine {
         look.setMedia(rec.tex);
       };
       if (isVideo) {
-        const v = document.createElement('video');
-        v.muted = true;
-        v.playsInline = true;
-        v.loop = loop;
-        v.preload = 'auto';
-        v.crossOrigin = 'anonymous';
-        v.src = url;
-        rec.video = v;
-        v.addEventListener('loadeddata', () => {
-          if (rec.dead) return;
-          rec.tex = new THREE.VideoTexture(v);
-          rec.tex.colorSpace = THREE.NoColorSpace;
-          rec.tex.minFilter = THREE.LinearFilter;
-          rec.tex.magFilter = THREE.LinearFilter;
-          rec.tex.generateMipmaps = false;
-          swapIn();
-          v.play().catch(() => {});
-        });
-        v.addEventListener('loadedmetadata', () => look.updateTexScale());
-        v.load();
+        const r = this.getVideo(url);
+        rec.pool = r;
+        const go = () => {
+          if (rec.dead || this.current !== look) return;
+          const v = r.video;
+          v.loop = this.media === rec ? (this.state?.videoLoop ?? this.cueStage?.loop ?? loop) : loop;
+          const start = () => {
+            if (rec.dead || this.current !== look) return;
+            r.tex.needsUpdate = true;
+            look.setMedia(r.tex);
+            v.play().catch(() => {});
+          };
+          if (v.currentTime > 0.05) {
+            v.addEventListener('seeked', start, { once: true });
+            v.currentTime = 0;
+          } else start();
+        };
+        if (r.ready) go();
+        else r.waiters.push(go);
       } else {
         new THREE.TextureLoader().load(url, (tex) => {
           if (rec.dead) return tex.dispose();
@@ -377,15 +377,55 @@ export class Engine {
     }
   }
 
+  /** every cue video is loaded up front and parked on its first frame, so a cue / scene change never waits or shows black */
+  getVideo(url) {
+    this.vpool = this.vpool || new Map();
+    let r = this.vpool.get(url);
+    if (r) return r;
+    const v = document.createElement('video');
+    v.muted = true;
+    v.playsInline = true;
+    v.preload = 'auto';
+    v.src = url;
+    r = { url, video: v, tex: null, ready: false, waiters: [] };
+    v.addEventListener('loadeddata', () => {
+      r.tex = new THREE.VideoTexture(v);
+      r.tex.colorSpace = THREE.NoColorSpace;
+      r.tex.minFilter = THREE.LinearFilter;
+      r.tex.magFilter = THREE.LinearFilter;
+      r.tex.generateMipmaps = false;
+      r.tex.needsUpdate = true;
+      r.ready = true;
+      r.waiters.splice(0).forEach((f) => f());
+    });
+    v.addEventListener('loadedmetadata', () => this.current?.updateTexScale());
+    v.load();
+    this.vpool.set(url, r);
+    return r;
+  }
+
+  preloadVideos() {
+    for (const sc of SCENES) {
+      if (sc?.media?.type === 'video') this.getVideo(`./scenes/${sc.media.file}`);
+      for (const c of sc?.cues || []) {
+        const f = c.stage?.video;
+        if (f) this.getVideo(/\.\w{2,4}$/.test(f) ? `./scenes/${f}` : `./scenes/${f}.mp4`);
+      }
+    }
+  }
+
   disposeMedia(m) {
     if (!m) return;
     m.dead = true;
-    // keep it alive while the old look may still be crossfading out
+    if (!m.pool) {
+      setTimeout(() => m.tex?.dispose(), 4000);
+      return;
+    }
+    // once the old look has faded out: park the video back on its first frame (unless it is playing again)
     setTimeout(() => {
-      m.video?.pause();
-      if (m.video) m.video.removeAttribute('src');
-      m.video?.load();
-      m.tex?.dispose();
+      if (this.media?.pool === m.pool) return;
+      m.pool.video.pause();
+      m.pool.video.currentTime = 0;
     }, 4000);
   }
 

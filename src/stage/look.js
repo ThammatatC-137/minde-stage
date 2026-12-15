@@ -146,10 +146,13 @@ export class Look {
 
   /** picture / video texture owned by the engine (operator media): replaces the scene image */
   setMedia(tex) {
+    this.crisp = true; // 1:1 picture: no oversize margin, zoom, pan or tint (those resample / soften it)
+    this.bg.margin = 1;
     this.bgTex = tex;
     this.bgMat.uniforms.uTex.value = tex;
     this.updateTexScale();
     this.p.set('tex', 1, 400);
+    this.resize();
   }
 
   buildShafts() {
@@ -368,12 +371,13 @@ export class Look {
     const flicker = 0.88 + 0.12 * Math.sin(t * 7.1 + Math.sin(t * 2.3) * 2.0) * Math.sin(t * 1.3 + this.index);
     const u = this.bgMat.uniforms;
     u.uTime.value = t;
-    u.uOre.value = fx.oreGlow;
+    u.uOre.value = this.crisp ? 0 : fx.oreGlow;
     u.uOrePulse.value = sp.orePulse;
-    u.uFlicker.value = flicker;
+    u.uFlicker.value = this.crisp ? 1 : flicker;
     u.uHasTex.value = this.p.get('tex');
-    u.uZoom.value = 1.0 + 0.03 * (1 + Math.sin(t * 0.021 + this.index));
-    u.uPan.value.set(Math.sin(t * 0.013) * 0.008, Math.cos(t * 0.017) * 0.005);
+    u.uZoom.value = this.crisp ? 1 : 1.0 + 0.03 * (1 + Math.sin(t * 0.021 + this.index));
+    if (this.crisp) u.uPan.value.set(0, 0);
+    else u.uPan.value.set(Math.sin(t * 0.013) * 0.008, Math.cos(t * 0.017) * 0.005);
 
     if (this.shaftMat) {
       this.shaftMat.uniforms.uTime.value = t;

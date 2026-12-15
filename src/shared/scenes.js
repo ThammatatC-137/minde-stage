@@ -89,7 +89,7 @@ export const SCENES = [
         note: 'วิดีโอแผนที่ วนซ้ำไปเรื่อย ๆ จนกว่าจะกดคิวถัดไป · ปิดวนซ้ำได้ที่ปุ่มใต้คิว',
         fxFade: 6,
         fx: { dimmer: 100 },
-        stage: { reveal: true, video: 'video/cue1_map_hold', loop: true },
+        stage: { drift: 0, video: 'video/cue1_map_hold', loop: true },
         audio: ['amb_city'],
       },
       {
@@ -99,7 +99,7 @@ export const SCENES = [
         note: 'เล่นครั้งเดียวแล้วค้างภาพสุดท้าย · เปิดวนซ้ำได้ที่ปุ่มใต้คิว',
         fxFade: 1.5,
         fx: {},
-        stage: { video: 'video/cue2_zoom', loop: false },
+        stage: { drift: 0, video: 'video/cue2_zoom', loop: false },
         audio: ['wind'],
       },
       {
@@ -109,7 +109,7 @@ export const SCENES = [
         note: 'วิดีโอเมือง วนซ้ำ · ปิดวนซ้ำได้ที่ปุ่มใต้คิว',
         fxFade: 1.5,
         fx: {},
-        stage: { video: 'video/cue3_city_loop', loop: true },
+        stage: { drift: 0, video: 'video/cue3_city_loop', loop: true },
         audio: [],
       },
     ],

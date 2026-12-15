@@ -53,7 +53,7 @@ export function customSceneDef(c, index) {
         note: isVideo ? 'วนซ้ำ — สลับ วนซ้ำ/เล่นครั้งเดียว ได้ที่ปุ่มด้านล่าง' : 'ภาพนิ่ง',
         fxFade: 2,
         fx: {},
-        stage: isVideo ? { video: m.file, loop: true } : {},
+        stage: isVideo ? { drift: 0, video: m.file, loop: true } : { drift: 0 },
         audio: [],
       },
     ],
