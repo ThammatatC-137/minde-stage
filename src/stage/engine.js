@@ -310,6 +310,83 @@ export class Engine {
     }
     this.gems?.setState(state, initial);
     this.state = state;
+    this.syncMedia(state);
+  }
+
+  /** scene / cue picture or video (cue.stage.video, or the media of a scene the operator added) */
+  syncMedia(state) {
+    const look = this.current;
+    const st = this.cueStage || {};
+    const sd = look ? SCENES[state.scene] : null;
+    let url = null;
+    let isVideo = true;
+    if (look && st.video) url = /\.\w{2,4}$/.test(st.video) ? `./scenes/${st.video}` : `./scenes/${st.video}.mp4`;
+    else if (look && sd?.media?.type === 'image') {
+      url = `./scenes/${sd.media.file}`;
+      isVideo = false;
+    }
+    const loop = state.videoLoop ?? st.loop ?? true;
+    const key = url ? `${state.scene}|${url}|${this.cueStartedAt}` : '';
+    const m = this.media;
+    if (key !== (m?.key || '')) {
+      this.disposeMedia(m);
+      this.media = null;
+      if (!url) return;
+      const rec = { key, url, look, video: null, tex: null, dead: false };
+      this.media = rec;
+      const swapIn = () => {
+        if (rec.dead || this.current !== look) return;
+        look.setMedia(rec.tex);
+      };
+      if (isVideo) {
+        const v = document.createElement('video');
+        v.muted = true;
+        v.playsInline = true;
+        v.loop = loop;
+        v.preload = 'auto';
+        v.crossOrigin = 'anonymous';
+        v.src = url;
+        rec.video = v;
+        v.addEventListener('loadeddata', () => {
+          if (rec.dead) return;
+          rec.tex = new THREE.VideoTexture(v);
+          rec.tex.colorSpace = THREE.NoColorSpace;
+          rec.tex.minFilter = THREE.LinearFilter;
+          rec.tex.magFilter = THREE.LinearFilter;
+          rec.tex.generateMipmaps = false;
+          swapIn();
+          v.play().catch(() => {});
+        });
+        v.addEventListener('loadedmetadata', () => look.updateTexScale());
+        v.load();
+      } else {
+        new THREE.TextureLoader().load(url, (tex) => {
+          if (rec.dead) return tex.dispose();
+          tex.colorSpace = THREE.NoColorSpace;
+          tex.minFilter = THREE.LinearFilter;
+          tex.generateMipmaps = false;
+          rec.tex = tex;
+          swapIn();
+        });
+      }
+      return;
+    }
+    if (m?.video) {
+      m.video.loop = loop;
+      if (loop && m.video.ended) m.video.play().catch(() => {});
+    }
+  }
+
+  disposeMedia(m) {
+    if (!m) return;
+    m.dead = true;
+    // keep it alive while the old look may still be crossfading out
+    setTimeout(() => {
+      m.video?.pause();
+      if (m.video) m.video.removeAttribute('src');
+      m.video?.load();
+      m.tex?.dispose();
+    }, 4000);
   }
 
   /** Torch points from the operator (camera or mouse), stage coords 0..1, origin top-left. */

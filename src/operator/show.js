@@ -1,6 +1,7 @@
 import { SCENES, FX_DEFAULTS, cueAt } from '../shared/scenes.js';
 import { makeInitialState, loadState, saveState } from '../shared/protocol.js';
 import { mergeGemState } from '../shared/gems.js';
+import { BASE_COUNT, syncCustomScenes, sceneOrder } from '../shared/custom.js';
 
 const PREFS_KEY = 'minde-stage:operator-prefs';
 const SWITCH_DEBOUNCE_MS = 250; // guards against accidental double clicks / key repeats
@@ -14,7 +15,7 @@ const DIG_STEP = 4;
  *   'log'     { kind, text }                   something worth logging
  */
 // every action that changes what the audience sees: refused while this page is on standby
-const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam'];
+const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam', 'setVideoLoop', 'addScene', 'moveScene', 'removeScene', 'restoreScene'];
 
 export class Show extends EventTarget {
   constructor(channel, lock = null) {
@@ -62,6 +63,7 @@ export class Show extends EventTarget {
   adopt(state) {
     if (!state || state.v !== 1) return;
     const keepSeq = Math.max(this.state.seq || 0, state.seq || 0);
+    syncCustomScenes(state.custom);
     this.state = { ...this.state, ...state, seq: keepSeq };
     saveState(this.state);
     this.dispatchEvent(new CustomEvent('change', { detail: { reason: 'adopt' } }));
@@ -131,6 +133,7 @@ export class Show extends EventTarget {
     s.scene = pos.scene;
     s.cue = pos.cue;
     s.cueStartedAt = now;
+    s.videoLoop = null; // a new cue plays with its own loop setting
     this.commit('cue', { immediateSave: true });
     this.log('cue', `${cue.id} ${cue.th} · ${cue.en}  (${source}, fade ${fadeSec.toFixed(1)}s)`);
     this.dispatchEvent(new CustomEvent('cue', { detail: { scene: pos.scene, cue: pos.cue, prevScene, source } }));
@@ -172,8 +175,10 @@ export class Show extends EventTarget {
 
   resetShow() {
     const keep = this.state.seq;
-    const gems = this.state.gems;
+    const { gems, order, custom } = this.state;
     this.state = makeInitialState();
+    this.state.order = order;
+    this.state.custom = custom;
     this.state.seq = keep;
     if (gems) this.state.gems = { ...gems, drop: null }; // gem settings are operator preferences, not show progress
     this.state.fxFadeMs = 2000;
@@ -276,6 +281,52 @@ export class Show extends EventTarget {
     this.state.perf = !!on;
     this.commit('perf', { immediateSave: true });
     this.log('sys', on ? 'โหมดประสิทธิภาพ ON — ภาพฉายเบาลง · กล้อง 480p · โมเดลเดียวต่อฉาก' : 'โหมดประสิทธิภาพ OFF');
+  }
+
+  /* ------------------------------ video loop / scene list ------------------------------ */
+
+  setVideoLoop(on) {
+    this.state.videoLoop = !!on;
+    this.commit('loop');
+    this.log('sys', `วิดีโอ ${on ? 'วนซ้ำ' : 'เล่นครั้งเดียว'}`);
+  }
+
+  /** add a scene (name, colour, optional picture / video already uploaded) at the end of the running order */
+  addScene({ th, color, media }) {
+    const s = this.state;
+    const order = sceneOrder(s);
+    s.custom = [...(s.custom || []), { id: `c${Date.now().toString(36)}`, th: th || '', en: '', color: color || '#8a93a6', media: media || null }];
+    syncCustomScenes(s.custom);
+    s.order = [...order, BASE_COUNT + s.custom.length - 1];
+    this.commit('scenes', { immediateSave: true });
+    this.log('sys', `เพิ่มฉาก "${th || 'ฉากใหม่'}"`);
+    return true;
+  }
+
+  moveScene(index, dir) {
+    const order = sceneOrder(this.state);
+    const at = order.indexOf(index);
+    const to = at + dir;
+    if (at < 0 || to < 0 || to >= order.length) return false;
+    [order[at], order[to]] = [order[to], order[at]];
+    this.state.order = order;
+    this.commit('scenes', { immediateSave: true });
+    return true;
+  }
+
+  /** take a scene out of the running order (it can be put back) */
+  removeScene(index) {
+    this.state.order = sceneOrder(this.state).filter((i) => i !== index);
+    this.commit('scenes', { immediateSave: true });
+    return true;
+  }
+
+  restoreScene(index) {
+    const order = sceneOrder(this.state);
+    if (!order.includes(index)) order.push(index);
+    this.state.order = order;
+    this.commit('scenes', { immediateSave: true });
+    return true;
   }
 
   setSelfCam(on) {

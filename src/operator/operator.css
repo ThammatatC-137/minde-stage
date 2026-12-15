@@ -1136,3 +1136,20 @@ body.mode-show .tbtn { height: 58px; font-size: 15px; }
 body.mode-show .panel-head h2 { font-size: 13px; }
 body.mode-show .fx-label b, body.mode-show .toggle b { font-size: 14px; }
 body.mode-show .tab-body .fx-row { padding: 4px 0; }
+
+/* ---- scene list: add / reorder ---- */
+.scene-grid-inner { display: contents; }
+.scene-tools { display: flex; gap: 6px; margin-top: 6px; grid-column: 1 / -1; }
+.scene-add { display: none; flex-wrap: wrap; gap: 6px; margin-top: 6px; padding: 8px; background: var(--panel2, #2c2c30); border-radius: 3px; grid-column: 1 / -1; }
+.scene-add.open { display: flex; }
+.scene-add .inp { flex: 1 1 120px; min-width: 0; }
+.scene-add input[type=file] { flex: 1 1 100%; font-size: 11px; }
+.scene-add-msg { flex: 1 1 100%; opacity: .8; }
+.scene-hidden { display: none; flex-wrap: wrap; gap: 4px; margin-top: 6px; grid-column: 1 / -1; }
+.scene-hidden.show:not(.empty) { display: flex; }
+.scene-btn { position: relative; }
+.scene-btn .sb-ed { display: none; position: absolute; right: 4px; top: 4px; gap: 3px; z-index: 3; }
+.scene-grid-inner.editing .sb-ed { display: flex; }
+.sb-ed-btn { background: #000b; color: #fff; border-radius: 3px; padding: 1px 6px; font-size: 11px; cursor: pointer; }
+.sb-ed-btn:hover { background: var(--tdteal, #4fb3c8); color: #000; }
+.loop-btn { margin-top: 8px; width: 100%; }

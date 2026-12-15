@@ -83,23 +83,33 @@ export const SCENES = [
     cues: [
       {
         id: '1.1',
-        th: 'เปิดภาพเมือง',
-        en: 'City reveal',
-        note: 'รอไฟห้องดับสนิทและผู้ชมเงียบ → กดฉาก 1 เมืองจะค่อย ๆ ปรากฏ (เฟดเข้า 6 วินาที)',
+        th: 'แผนที่ (วนซ้ำ)',
+        en: 'Map hold',
+        note: 'วิดีโอแผนที่ วนซ้ำไปเรื่อย ๆ จนกว่าจะกดคิวถัดไป · ปิดวนซ้ำได้ที่ปุ่มใต้คิว',
         fxFade: 6,
-        fx: { dimmer: 90 },
-        stage: { reveal: true },
+        fx: { dimmer: 100 },
+        stage: { reveal: true, video: 'video/cue1_map_hold', loop: true },
         audio: ['amb_city'],
       },
       {
         id: '1.2',
-        th: 'กล้องลอยช้า',
-        en: 'Slow drift',
-        note: 'รอนักแสดงเดินเข้ามากลางเวที เริ่มบทพูดแรก "ทุกอย่างพังหมดแล้ว…" → กดคิวนี้',
-        fxFade: 8,
-        fx: { fog: 70 },
-        stage: { drift: 1.6, push: 0.8 },
+        th: 'ซูมเข้า',
+        en: 'Zoom',
+        note: 'เล่นครั้งเดียวแล้วค้างภาพสุดท้าย · เปิดวนซ้ำได้ที่ปุ่มใต้คิว',
+        fxFade: 1.5,
+        fx: {},
+        stage: { video: 'video/cue2_zoom', loop: false },
         audio: ['wind'],
+      },
+      {
+        id: '1.3',
+        th: 'เมือง (วนซ้ำ)',
+        en: 'City loop',
+        note: 'วิดีโอเมือง วนซ้ำ · ปิดวนซ้ำได้ที่ปุ่มใต้คิว',
+        fxFade: 1.5,
+        fx: {},
+        stage: { video: 'video/cue3_city_loop', loop: true },
+        audio: [],
       },
     ],
   },
@@ -483,18 +493,22 @@ export function cueStageFor(state) {
   return cue.stage || {};
 }
 
-export function nextPos(pos) {
-  if (!pos || pos.scene < 0) return { scene: 0, cue: 0 };
+export function nextPos(pos, order = null) {
+  const ord = order || SCENES.map((_, i) => i);
+  if (!pos || pos.scene < 0) return ord.length ? { scene: ord[0], cue: 0 } : null;
   const s = SCENES[pos.scene];
   if (pos.cue + 1 < s.cues.length) return { scene: pos.scene, cue: pos.cue + 1 };
-  if (pos.scene + 1 < SCENES.length) return { scene: pos.scene + 1, cue: 0 };
+  const at = ord.indexOf(pos.scene);
+  if (at >= 0 && at + 1 < ord.length) return { scene: ord[at + 1], cue: 0 };
   return null; // end of show
 }
 
-export function prevPos(pos) {
+export function prevPos(pos, order = null) {
+  const ord = order || SCENES.map((_, i) => i);
   if (!pos || pos.scene < 0) return null;
   if (pos.cue > 0) return { scene: pos.scene, cue: pos.cue - 1 };
-  if (pos.scene > 0) return { scene: pos.scene - 1, cue: SCENES[pos.scene - 1].cues.length - 1 };
+  const at = ord.indexOf(pos.scene);
+  if (at > 0) return { scene: ord[at - 1], cue: SCENES[ord[at - 1]].cues.length - 1 };
   return null;
 }
 

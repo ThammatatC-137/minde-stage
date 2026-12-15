@@ -232,8 +232,6 @@ export class ModelsPanel {
       h('div', { class: 'sub-head' }, h('b', {}, 'ท่ามือสั่งงาน'), h('small', {}, 'GESTURE ACTIONS · ใช้กับโมเดล "ท่ามือ"')),
       h('p', { class: 'tab-note gesture-note' }, '⚠ ปิดทั้งหมดเป็นค่าเริ่มต้น — ท่ามือจะสั่งเอฟเฟกต์บนจอได้ก็ต่อเมื่อเปิดสวิตช์ของท่านั้นเอง (opt-in) · OFF by default'),
       acts,
-      h('div', { class: 'sub-head' }, h('b', {}, 'โมเดลทั้งหมด'), h('small', {}, 'ALL MODELS')),
-      list,
       h(
         'p',
         { class: 'tab-note' },

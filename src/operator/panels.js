@@ -376,7 +376,7 @@ export class Monitors {
       h(
         'div',
         { class: 'info-scene' },
-        h('small', {}, `SCENE ${scene.num} / 8`),
+        h('small', {}, `SCENE ${scene.num} / ${SCENES.filter((x) => !x.deleted).length}`),
         h('b', {}, String(scene.num).padStart(2, '0')),
         h('span', { class: 'mood-tag' }, scene.mood),
       ),

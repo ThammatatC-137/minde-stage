@@ -4,6 +4,7 @@ import '@fontsource/cinzel/600.css';
 import '@fontsource/jetbrains-mono/400.css';
 import './stage.css';
 
+import { syncCustomScenes } from '../shared/custom.js';
 import { openChannel, loadState, randomId, HEARTBEAT_MS, SCREENS, PULSES } from '../shared/protocol.js';
 import { SCREEN_PROFILES } from './looks.js';
 import { Engine } from './engine.js';
@@ -56,6 +57,7 @@ let current = null;
 let applied = 0; // state messages applied (debug: proves duplicates are dropped)
 function applyState(state, initial = false) {
   applied++;
+  syncCustomScenes(state.custom);
   engine.setPerf(!!state.perf);
   current = state;
   engine.applyState(state, { initial });
@@ -252,6 +254,10 @@ if (!preview) {
   }
   window.addEventListener('mousemove', wake);
   document.addEventListener('fullscreenchange', wake);
+  // entering / leaving fullscreen: some browsers report the new size late (or not at all) -> re-fit the canvas a few times
+  const refit = () => [0, 120, 400, 1000].forEach((ms) => setTimeout(() => engine.resize(), ms));
+  document.addEventListener('fullscreenchange', refit);
+  if (window.ResizeObserver) new ResizeObserver(() => engine.resize()).observe(document.documentElement);
   wake();
 }
 

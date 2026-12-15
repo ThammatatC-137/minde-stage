@@ -25,8 +25,12 @@
  * Posts without `_op` (pages still running pre-round-7 code) are refused while an owner is active.
  */
 import os from 'node:os';
+import fs from 'node:fs';
+import nodePath from 'node:path';
 
 const MAX_BODY = 2 * 1024 * 1024;
+const MEDIA_EXT = ['.mp4', '.webm', '.mov', '.jpg', '.jpeg', '.png', '.webp'];
+const MEDIA_MAX = 600 * 1024 * 1024; // one uploaded picture / video
 const REPLAY_TYPES = ['state', 'hands', 'mask'];
 const OWNER_MS = 30000; // owner kept this long after its last post (survives a model warm-up freeze; closing frees it at once)
 
@@ -181,6 +185,61 @@ export function relayPlugin() {
         res.end('bad relay message');
       }
       return;
+    }
+
+    // scene media (dev server only): GET list / POST raw file -> public/scenes/user/
+    if (route === 'media') {
+      const dir = nodePath.join(process.cwd(), 'public', 'scenes', 'user');
+      if (req.method === 'GET') {
+        res.setHeader('Content-Type', 'application/json');
+        let files = [];
+        try {
+          files = fs.readdirSync(dir).filter((f) => MEDIA_EXT.includes(nodePath.extname(f).toLowerCase()));
+        } catch {
+          /* no folder yet */
+        }
+        res.end(JSON.stringify(files));
+        return;
+      }
+      if (req.method === 'POST') {
+        try {
+          const raw = new URL(req.url, 'http://x').searchParams.get('name') || 'media';
+          const ext = nodePath.extname(raw).toLowerCase();
+          if (!MEDIA_EXT.includes(ext)) throw new Error('file type not allowed');
+          const base = nodePath.basename(raw, ext).replace(/[^\w\u0E00-\u0E7F.\- ]/g, '_').slice(0, 60) || 'media';
+          fs.mkdirSync(dir, { recursive: true });
+          let name = base + ext;
+          for (let n = 2; fs.existsSync(nodePath.join(dir, name)); n++) name = `${base}_${n}${ext}`;
+          const out = fs.createWriteStream(nodePath.join(dir, name));
+          let size = 0;
+          let failed = false;
+          req.on('data', (c) => {
+            size += c.length;
+            if (size > MEDIA_MAX && !failed) {
+              failed = true;
+              out.destroy();
+              fs.rmSync(nodePath.join(dir, name), { force: true });
+              res.statusCode = 413;
+              res.end('too large');
+              req.destroy();
+            }
+          });
+          req.pipe(out);
+          out.on('finish', () => {
+            if (failed) return;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ file: name }));
+          });
+          out.on('error', () => {
+            res.statusCode = 500;
+            res.end('write failed');
+          });
+        } catch (err) {
+          res.statusCode = 400;
+          res.end(String(err.message || 'bad upload'));
+        }
+        return;
+      }
     }
 
     res.statusCode = 405;

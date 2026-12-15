@@ -144,6 +144,14 @@ export class Look {
     }
   }
 
+  /** picture / video texture owned by the engine (operator media): replaces the scene image */
+  setMedia(tex) {
+    this.bgTex = tex;
+    this.bgMat.uniforms.uTex.value = tex;
+    this.updateTexScale();
+    this.p.set('tex', 1, 400);
+  }
+
   buildShafts() {
     const s = this.def.shafts;
     this.shaftMat = this.baseMat({
@@ -333,10 +341,9 @@ export class Look {
 
   updateTexScale() {
     const aspect = this.engine.aspect;
-    if (this.bgTex && this.bgTex.image) {
-      const ta = this.bgTex.image.width / this.bgTex.image.height;
-      this.bgMat.uniforms.uTexScale.value.copy(coverScale(ta, aspect));
-    }
+    const im = this.bgTex && this.bgTex.image;
+    const iw = im && (im.videoWidth || im.width);
+    if (iw) this.bgMat.uniforms.uTexScale.value.copy(coverScale(iw / (im.videoHeight || im.height), aspect));
     (this.overlays || []).forEach((l) => {
       const ta = l.tex.image.width / l.tex.image.height;
       l.mesh.material.uniforms.uTexScale.value.copy(coverScale(ta, aspect));

@@ -9,6 +9,7 @@ import '@fontsource/jetbrains-mono/600.css';
 import './operator.css';
 
 import { SCENES } from '../shared/scenes.js';
+import { sceneOrder } from '../shared/custom.js';
 import { openChannel, relayState, loadState, SCOPE, NO_RELAY } from '../shared/protocol.js';
 import { OperatorLock } from './oplock.js';
 import { hotkeysOn } from './hotkeys.js';
@@ -215,7 +216,10 @@ window.addEventListener(
       return;
     }
     if (!lock.active && k !== 'Escape') return void show.guard();
-    if (/^[1-8]$/.test(k)) show.switchScene(parseInt(k, 10) - 1, `key ${k}`);
+    if (/^[1-9]$/.test(k)) {
+      const target = sceneOrder(show.state)[parseInt(k, 10) - 1];
+      if (target !== undefined) show.switchScene(target, `key ${k}`);
+    }
     else if ((k === 'ArrowRight' || k === 'ArrowLeft') && e.target.type !== 'range') {
       e.preventDefault();
       show.stepCue(k === 'ArrowRight' ? 1 : -1);

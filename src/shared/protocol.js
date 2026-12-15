@@ -37,6 +37,7 @@
  * { n, t } counters — an output fires the effect when n increases (and t is recent).
  */
 import { FX_DEFAULTS } from './scenes.js';
+import { syncCustomScenes } from './custom.js';
 import { makeGemState, mergeGemState } from './gems.js';
 
 const URLP = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
@@ -80,6 +81,9 @@ export function makeInitialState() {
     selfCam: false, // the performer's camera cut-out stands in the backdrop scene
     torchTest: false, // outputs draw a crosshair where each torch point maps
     gems: makeGemState(), // interactive gems settings (shared/gems.js)
+    videoLoop: null, // null = the cue's own setting; true / false = operator override for the live video
+    order: null, // running order: scene indexes (null = natural order)
+    custom: [], // scenes added by the operator (shared/custom.js)
   };
 }
 
@@ -90,6 +94,7 @@ export function loadState() {
     const s = JSON.parse(raw);
     if (!s || s.v !== 1) return null;
     const base = makeInitialState();
+    syncCustomScenes(s.custom);
     return { ...base, ...s, fx: { ...base.fx, ...s.fx }, pulses: { ...base.pulses, ...s.pulses }, vote: { ...base.vote, ...s.vote }, gems: mergeGemState(s.gems) };
   } catch {
     return null;
