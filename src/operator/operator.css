@@ -1153,3 +1153,7 @@ body.mode-show .tab-body .fx-row { padding: 4px 0; }
 .sb-ed-btn { background: #000b; color: #fff; border-radius: 3px; padding: 1px 6px; font-size: 11px; cursor: pointer; }
 .sb-ed-btn:hover { background: var(--tdteal, #4fb3c8); color: #000; }
 .loop-btn { margin-top: 8px; width: 100%; }
+
+.scene-grid-inner.editing .scene-btn { cursor: grab; outline: 1px dashed #fff5; }
+.scene-btn.dragging { opacity: .35; }
+.scene-btn.drop-target { outline: 2px solid var(--tdteal, #4fb3c8); transform: scale(1.03); }

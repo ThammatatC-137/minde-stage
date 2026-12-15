@@ -15,7 +15,7 @@ const DIG_STEP = 4;
  *   'log'     { kind, text }                   something worth logging
  */
 // every action that changes what the audience sees: refused while this page is on standby
-const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam', 'setVideoLoop', 'addScene', 'moveScene', 'removeScene', 'restoreScene', 'setCover'];
+const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam', 'setVideoLoop', 'addScene', 'moveScene', 'removeScene', 'restoreScene', 'setCover', 'moveSceneTo'];
 
 export class Show extends EventTarget {
   constructor(channel, lock = null) {
@@ -310,6 +310,19 @@ export class Show extends EventTarget {
     const to = at + dir;
     if (at < 0 || to < 0 || to >= order.length) return false;
     [order[at], order[to]] = [order[to], order[at]];
+    this.state.order = order;
+    this.commit('scenes', { immediateSave: true });
+    return true;
+  }
+
+  /** drag & drop: put scene `index` where scene `target` is now */
+  moveSceneTo(index, target) {
+    const order = sceneOrder(this.state);
+    const from = order.indexOf(index);
+    const to = order.indexOf(target);
+    if (from < 0 || to < 0 || from === to) return false;
+    order.splice(from, 1);
+    order.splice(to, 0, index);
     this.state.order = order;
     this.commit('scenes', { immediateSave: true });
     return true;

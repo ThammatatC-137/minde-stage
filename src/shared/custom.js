@@ -81,7 +81,14 @@ export function sceneOrder(state) {
     const seen = new Set();
     return state.order.filter((i) => ok(i) && !seen.has(i) && seen.add(i));
   }
-  return SCENES.map((_, i) => i).filter(ok);
+  // natural order; a scene with `after: n` is placed right after scene n
+  const all = SCENES.map((_, i) => i).filter(ok);
+  const out = all.filter((i) => SCENES[i].after === undefined);
+  all.filter((i) => SCENES[i].after !== undefined).forEach((i) => {
+    const at = out.indexOf(SCENES[i].after);
+    out.splice(at >= 0 ? at + 1 : out.length, 0, i);
+  });
+  return out;
 }
 
 /** scenes taken out of the running order (can be put back) */

@@ -2,7 +2,7 @@ import { SCENES } from '../shared/scenes.js';
 import { sceneOrder, hiddenScenes } from '../shared/custom.js';
 import { h } from './ui.js';
 
-const pad2 = (n) => String(n).padStart(2, '0');
+const pad2 = (n) => (typeof n === 'number' || /^\d+$/.test(String(n)) ? String(n).padStart(2, '0') : String(n));
 
 /**
  * Left column: 8 scene buttons (one click = live now), the live scene's sub-cue buttons
@@ -71,7 +71,8 @@ export class SceneSwitcher {
     this.editing = on;
     this.grid.classList.toggle('editing', on);
     this.editBtn.classList.toggle('on', on);
-    this.editBtn.textContent = on ? '✓ เสร็จ' : '⇅ จัดลำดับ';
+    this.sceneBtns.forEach((b) => (b.draggable = on));
+    this.editBtn.textContent = on ? '✓ เสร็จ · ลากปุ่มฉากเพื่อสลับที่' : '⇅ จัดลำดับ';
     this.hiddenRow.classList.toggle('show', on);
   }
 
@@ -138,15 +139,39 @@ export class SceneSwitcher {
           onclick: () => s.switchScene(i),
         },
         h('span', { class: 'sb-thumb' }),
-        h('span', { class: 'sb-num' }, pad2(pos + 1)),
+        h('span', { class: 'sb-num' }, sc.custom ? pad2(pos + 1) : pad2(sc.num)),
         h('span', { class: 'sb-live' }, 'LIVE'),
         h('span', { class: 'sb-text' }, h('b', {}, sc.th), h('small', {}, [sc.en, sc.moodTh].filter(Boolean).join(' · '))),
         h('span', { class: 'sb-prog' }, h('i')),
         h('span', { class: 'sb-ed' }, ctl('🖼', 'เปลี่ยนหน้าปกฉาก (ภาพ) — คลิกขวา/Shift = คืนค่าเดิม', (e) => this.pickCover(i, e)), ctl('◀', 'เลื่อนขึ้น', () => s.moveScene(i, -1)), ctl('▶', 'เลื่อนลง', () => s.moveScene(i, 1)), ctl('✕', 'เอาออกจากลำดับ', () => s.removeScene(i))),
       );
       b._scene = i;
+      b.addEventListener('dragstart', (e) => {
+        if (!this.editing) return e.preventDefault();
+        this.dragFrom = i;
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', String(i));
+        b.classList.add('dragging');
+      });
+      b.addEventListener('dragend', () => {
+        this.dragFrom = null;
+        this.sceneBtns.forEach((x) => x.classList.remove('dragging', 'drop-target'));
+      });
+      b.addEventListener('dragover', (e) => {
+        if (this.dragFrom == null || this.dragFrom === i) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        this.sceneBtns.forEach((x) => x.classList.toggle('drop-target', x === b));
+      });
+      b.addEventListener('drop', (e) => {
+        e.preventDefault();
+        const from = this.dragFrom;
+        this.dragFrom = null;
+        if (from != null && from !== i) s.moveSceneTo(from, i);
+      });
       this.sceneBtns.push(b);
     });
+    this.sceneBtns.forEach((b) => (b.draggable = this.editing));
     this.grid.replaceChildren(...this.sceneBtns);
     this.hiddenRow.replaceChildren(
       ...hiddenScenes(s.state).map((i) => h('button', { class: 'mini', title: 'ใส่กลับเข้าลำดับ', onclick: () => s.restoreScene(i) }, `＋ ${SCENES[i].th}`)),

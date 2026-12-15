@@ -26,13 +26,13 @@ export const LOOKS = [
     params: [0, 0, 0, 0],
     lamp: [0, 0.2],
     fogCol: '#5d544c',
-    shafts: { color: '#b98d62', strength: 0.22, slope: -0.4, freq: 3.5 },
+    shafts: { color: '#b98d62', strength: 0, slope: -0.4, freq: 3.5 },
     frame: false,
     glows: { ore: 0, crystal: 0 },
-    overlays: [{ name: 'dust_light', z: -7, amt: 0.6 }],
+    overlays: [],
     oreUv: null,
-    embers: 0.35,
-    dust: 0.8,
+    embers: 0,
+    dust: 0,
   },
   // 2 Capital's Order — hope
   {
@@ -182,6 +182,24 @@ export const LOOKS = [
     oreUv: [0.5, 0.5],
     embers: 0.05,
     dust: 1.2,
+  },
+  // 9 Scene 1.1 (new video set): plain black, the video is the picture
+  {
+    style: 9,
+    colA: '#000000',
+    colB: '#000000',
+    accent: '#c9a45c',
+    accent2: '#c9a45c',
+    params: [0, 0, 0, 0],
+    lamp: [0, 0],
+    fogCol: '#101010',
+    shafts: { color: '#000000', strength: 0, slope: 0, freq: 1 },
+    frame: false,
+    glows: { ore: 0, crystal: 0 },
+    overlays: [],
+    oreUv: null,
+    embers: 0,
+    dust: 0,
   },
 ];
 
