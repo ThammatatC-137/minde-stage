@@ -371,9 +371,13 @@ export class Engine {
       }
       return;
     }
-    if (m?.video) {
-      m.video.loop = loop;
-      if (loop && m.video.ended) m.video.play().catch(() => {});
+    const pv = m?.pool?.video;
+    if (pv) {
+      pv.loop = loop; // live loop switch from the operator
+      if (loop && pv.paused && pv.currentTime >= pv.duration - 0.1) {
+        pv.currentTime = 0; // it had finished and holds its last frame: loop on = start again
+        pv.play().catch(() => {});
+      }
     }
   }
 
