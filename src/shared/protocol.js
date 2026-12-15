@@ -36,8 +36,8 @@
  * output can be closed/reopened at any time. One-shot effects use "pulses":
  * { n, t } counters — an output fires the effect when n increases (and t is recent).
  */
-import { FX_DEFAULTS } from './scenes.js';
-import { syncCustomScenes } from './custom.js';
+import { FX_DEFAULTS, SCENES } from './scenes.js';
+import { BASE_COUNT, syncCustomScenes } from './custom.js';
 import { makeGemState, mergeGemState } from './gems.js';
 
 const URLP = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
@@ -65,6 +65,7 @@ export function makeInitialState() {
   PULSES.forEach((p) => (pulses[p] = { n: 0, t: 0 }));
   return {
     v: 1,
+    baseCount: BASE_COUNT, // built-in scene count this state was saved with (see migrateBase)
     seq: 0,
     scene: -1, // -1 = pre-show (black)
     cue: 0,
@@ -90,12 +91,40 @@ export function makeInitialState() {
   };
 }
 
+/** built-in scene count of the first saved states (before baseCount was stored: 8 + scene 1.1) */
+const LEGACY_BASE = 9;
+
+/**
+ * Built-in scenes were added after a state was saved: scenes the operator added (index >= the old
+ * count) and everything keyed by their index move up, and the new built-in scenes join a saved
+ * running order at their default place, so nothing the operator made shifts or goes missing.
+ */
+function migrateBase(s) {
+  const old = Number.isInteger(s.baseCount) ? s.baseCount : LEGACY_BASE;
+  const delta = BASE_COUNT - old;
+  if (delta <= 0) return s;
+  const mv = (i) => (Number.isInteger(i) && i >= old ? i + delta : i);
+  const mvKeys = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [/^\d+$/.test(k) ? mv(+k) : k, v]));
+  const out = { ...s, baseCount: BASE_COUNT, scene: mv(s.scene), covers: mvKeys(s.covers), labels: mvKeys(s.labels) };
+  if (Array.isArray(s.order)) {
+    const order = s.order.map(mv);
+    for (let n = old; n < BASE_COUNT; n++) {
+      if (order.includes(n)) continue;
+      const at = order.indexOf(SCENES[n]?.after);
+      order.splice(at >= 0 ? at + 1 : order.length, 0, n);
+    }
+    out.order = order;
+  }
+  return out;
+}
+
 export function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
-    const s = JSON.parse(raw);
+    let s = JSON.parse(raw);
     if (!s || s.v !== 1) return null;
+    s = migrateBase(s);
     const base = makeInitialState();
     syncCustomScenes(s.custom);
     return { ...base, ...s, fx: { ...base.fx, ...s.fx }, pulses: { ...base.pulses, ...s.pulses }, vote: { ...base.vote, ...s.vote }, gems: mergeGemState(s.gems) };
