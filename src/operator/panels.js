@@ -189,7 +189,8 @@ export class TopBar {
     try {
       if ('getScreenDetails' in window) {
         const d = await window.getScreenDetails();
-        target = d.screens.find((sc) => sc !== d.currentScreen) || null;
+        const others = d.screens.filter((sc) => sc !== d.currentScreen).sort((a, b) => a.availLeft - b.availLeft || a.availTop - b.availTop);
+        target = others[Math.min(SCREENS.findIndex((s) => s.id === id), others.length - 1)] || null;
         if (!target) this.show.log('sys', 'ไม่พบจอที่สอง — ต่อโปรเจกเตอร์/จอที่สอง (โหมดขยายจอ) แล้วลองใหม่');
       } else {
         this.show.log('sys', 'เบราว์เซอร์นี้ไม่รองรับการเลือกจอ — ใช้ Chrome หรือ Edge');
@@ -963,5 +964,27 @@ export class EventLog {
     this.list.replaceChildren();
     this.n = 0;
     this.count.textContent = '0';
+  }
+}
+
+/** Floor output (projector 2): its own small monitor, connection status and open button. */
+export class FloorMonitor {
+  constructor(root, show, topbar) {
+    const frame = h('iframe', { title: 'Floor monitor', tabindex: '-1' });
+    const badge = h('span', { class: 'badge' }, 'ยังไม่เปิด');
+    const load = () => (frame.src = `./stage.html?screen=floor&preview=1&op=${encodeURIComponent(show.lock?.id || '')}${SCOPE_QUERY}`);
+    load();
+    root.append(
+      h('div', { class: 'pane-head' }, h('span', { class: 'mon-tag floor' }, 'FLOOR'), h('span', { class: 'prog-label' }, 'โปรเจกเตอร์ 2 · ฉายพื้น'), badge,
+        h('button', { class: 'mini', title: 'โหลดจอพรีวิวใหม่', onclick: load }, '⟳')),
+      h('div', { class: 'floor-screen' }, frame),
+      h('div', { class: 'floor-bar' },
+        h('button', { class: 'mini', title: 'เปิดจอพื้นบนโปรเจกเตอร์ตัวที่ 2 แล้วคลิกหนึ่งครั้งที่หน้านั้นเพื่อเต็มจอ', onclick: () => topbar.openOnProjector('floor') }, '⛶ เปิดบนโปรเจกเตอร์ 2')),
+    );
+    setInterval(() => {
+      const ok = topbar.pills.floor?.pill.classList.contains('ok');
+      badge.textContent = ok ? 'เชื่อมต่อแล้ว' : 'ยังไม่เปิด';
+      badge.classList.toggle('floor-ok', !!ok);
+    }, 500);
   }
 }
