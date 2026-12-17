@@ -16,17 +16,17 @@ const VIOLET = '#6c4bd8';
 const DEEP_BLUE = '#2b3a8c';
 
 export const LOOKS = [
-  // 1 Fallen City — despair
+  // 1 Fallen City (new video set): plain black, the video is the picture
   {
-    style: 0,
-    colA: '#07080c',
-    colB: '#3b3a3d',
-    accent: '#d9822b',
-    accent2: VIOLET,
+    style: 9,
+    colA: '#000000',
+    colB: '#000000',
+    accent: AMBER,
+    accent2: '#4f8dff',
     params: [0, 0, 0, 0],
-    lamp: [0, 0.2],
-    fogCol: '#5d544c',
-    shafts: { color: '#b98d62', strength: 0, slope: -0.4, freq: 3.5 },
+    lamp: [0, 0],
+    fogCol: '#101010',
+    shafts: { color: '#000000', strength: 0, slope: 0, freq: 1 },
     frame: false,
     glows: { ore: 0, crystal: 0 },
     overlays: [],
