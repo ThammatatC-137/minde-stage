@@ -54,7 +54,7 @@ export class Engine {
       depth: false,
       stencil: false,
       powerPreference: 'high-performance',
-      preserveDrawingBuffer: false,
+      preserveDrawingBuffer: new URLSearchParams(location.search).get('screen') === 'floor', // the floor effects copy the scene
     });
     renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
     renderer.setClearColor(0x000000, 1);

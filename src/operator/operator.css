@@ -1221,9 +1221,10 @@ body.op { grid-template-columns: minmax(0, 1fr); }
 body.op .grid { grid-template-columns: minmax(250px, 18%) minmax(0, 1fr) minmax(300px, 22%); }
 .col-right > #audio .panel-head, .col-right > #audio .pane-head { flex-wrap: wrap; gap: 4px; }
 
-/* floor pictures shrink to the height that is left, so they are never cut off */
-.fc-body { container-type: size; }
-.fc-pair > .fc-screen, .fc-pair > .fc-cam { width: clamp(230px, calc((100cqh - 140px) * 16 / 9), 100%); justify-self: center; align-self: start; }
+/* floor pictures keep the full half-width each; on a short window the middle column scrolls */
+body.op:not(.narrow) .col-center { grid-template-rows: auto auto; align-content: start; overflow-y: auto; }
+body.op:not(.narrow) .bottom-row, body.op:not(.narrow) .bottom-row > .panel { flex: none; min-height: 0; }
+body.op:not(.narrow) .fc-body { overflow: visible; }
 
 /* ---- phone / upright tablet: one column, the page scrolls ---- */
 html.narrow { overflow: auto; height: auto; }
@@ -1241,7 +1242,7 @@ body.op.narrow .col-right > .effects { max-height: none; }
 body.op.narrow .col-right > #audio { flex: none; min-height: 0; }
 body.op.narrow .bottom-row > .panel { flex: none; }
 body.op.narrow .bottom-row .log .log-list { max-height: 260px; }
-body.op.narrow .fc-body { container-type: normal; overflow: visible; }
+body.op.narrow .fc-body { overflow: visible; }
 body.op.narrow .fc-pair { display: flex; flex-direction: column; }
 body.op.narrow .fc-pair > .fc-screen, body.op.narrow .fc-pair > .fc-cam { width: 100%; margin-bottom: 8px; }
 body.op.narrow .footer { display: none; }

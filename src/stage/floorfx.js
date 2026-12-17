@@ -2,12 +2,16 @@
  * Interactive floor effects, drawn on a 2D layer over the floor output only.
  *   state.floorFx  { mode: 'off'|'dust'|'collapse', radius, refill, spots: [{x,y}], at, nonce }  (operator, manual)
  *   walkers        [{x,y}] in floor coordinates 0..1, from camera 2 or the operator's mouse
+ * Both play on the scene that is on the floor right now: dust drifts over it, and the collapse
+ * breaks that very picture into falling slabs (copied from the WebGL canvas underneath).
  * The effects never start by themselves; walkers only shape the dust and light up safe spots.
  */
 const W = 960;
 const H = 540;
 const STALE_MS = 700;
 const COLLAPSE_MS = 2500;
+const COLS = 9;
+const ROWS = 6;
 const GRAINS = 7000; // loose dust that flees from feet
 const GRAIN_COLOURS = ['#e8d3a8', '#b3946a', '#5c4830'];
 
@@ -25,7 +29,7 @@ const layer = () => {
 function dustTexture() {
   const c = layer();
   const g = c.getContext('2d');
-  g.fillStyle = '#8d7352';
+  g.fillStyle = 'rgba(141,115,82,0.3)'; // thin enough that the scene still shows through
   g.fillRect(0, 0, W, H);
   for (let i = 0; i < 260; i++) {
     const r = 30 + rnd(i) * 90;
@@ -44,6 +48,26 @@ function dustTexture() {
   return c;
 }
 
+/** the floor cut into jagged slabs that share their corners, so they tile exactly until they fall */
+function makeSlabs() {
+  const corner = (i, j) => [
+    (i + (i && i < COLS ? rnd(i * 13 + j * 57) - 0.5 : 0) * 0.6) * (W / COLS),
+    (j + (j && j < ROWS ? rnd(i * 71 + j * 19) - 0.5 : 0) * 0.6) * (H / ROWS),
+  ];
+  const slabs = [];
+  for (let i = 0; i < COLS; i++) {
+    for (let j = 0; j < ROWS; j++) {
+      const pts = [corner(i, j), corner(i + 1, j), corner(i + 1, j + 1), corner(i, j + 1)];
+      const cx = pts.reduce((a, q) => a + q[0], 0) / 4;
+      const cy = pts.reduce((a, q) => a + q[1], 0) / 4;
+      // the middle gives way first, the edges last
+      const delay = Math.min(0.55, Math.hypot(cx / W - 0.5, cy / H - 0.5) * 0.6 + rnd(i * 7 + j) * 0.15);
+      slabs.push({ pts, cx, cy, delay, spin: (rnd(i * 3 + j * 11) - 0.5) * 1.2 });
+    }
+  }
+  return slabs;
+}
+
 /** grains as flat arrays: home (hx, hy), position, velocity */
 function makeGrains() {
   const g = { hx: new Float32Array(GRAINS), hy: new Float32Array(GRAINS), x: new Float32Array(GRAINS), y: new Float32Array(GRAINS), vx: new Float32Array(GRAINS), vy: new Float32Array(GRAINS), size: new Float32Array(GRAINS) };
@@ -57,14 +81,17 @@ function makeGrains() {
 
 export class FloorFx {
   constructor(under) {
+    this.src = under; // the scene itself
     this.canvas = layer();
     Object.assign(this.canvas.style, { position: 'fixed', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'none' });
     under.after(this.canvas);
     this.g = this.canvas.getContext('2d');
     this.tex = dustTexture();
     this.dust = layer();
+    this.holes = layer(); // where feet have cleared the dust
     this.pit = layer();
     this.grains = makeGrains();
+    this.slabs = makeSlabs();
     this.fx = null;
     this.walkers = [];
     this.walkersAt = 0;
@@ -81,10 +108,7 @@ export class FloorFx {
     this.fx = fx;
     this.blackout = !!state.blackout;
     if (restart) {
-      const d = this.dust.getContext('2d');
-      d.globalCompositeOperation = 'source-over';
-      d.clearRect(0, 0, W, H);
-      d.drawImage(this.tex, 0, 0);
+      this.holes.getContext('2d').clearRect(0, 0, W, H);
       const p = this.grains;
       p.x.set(p.hx);
       p.y.set(p.hy);
@@ -113,32 +137,38 @@ export class FloorFx {
   }
 
   drawDust(dt, walkers) {
-    const d = this.dust.getContext('2d');
+    const h = this.holes.getContext('2d');
     const { radius = 0.11, refill = 4 } = this.fx;
     if (refill > 0) {
       this.refillAcc += dt / refill;
       if (this.refillAcc >= 0.02) {
-        d.globalCompositeOperation = 'source-over';
-        d.globalAlpha = Math.min(1, this.refillAcc);
-        d.drawImage(this.tex, 0, 0);
-        d.globalAlpha = 1;
+        h.globalCompositeOperation = 'destination-out'; // the dust closes again
+        h.fillStyle = `rgba(0,0,0,${Math.min(1, this.refillAcc)})`;
+        h.fillRect(0, 0, W, H);
         this.refillAcc = 0;
       }
     }
-    d.globalCompositeOperation = 'destination-out';
+    h.globalCompositeOperation = 'source-over';
     const r = radius * W;
     for (const p of walkers) {
       const x = p.x * W;
       const y = p.y * H;
-      const grad = d.createRadialGradient(x, y, r * 0.35, x, y, r);
+      const grad = h.createRadialGradient(x, y, r * 0.35, x, y, r);
       grad.addColorStop(0, 'rgba(0,0,0,1)');
       grad.addColorStop(1, 'rgba(0,0,0,0)');
-      d.fillStyle = grad;
-      d.beginPath();
-      d.arc(x, y, r, 0, Math.PI * 2);
-      d.fill();
+      h.fillStyle = grad;
+      h.beginPath();
+      h.arc(x, y, r, 0, Math.PI * 2);
+      h.fill();
     }
-    this.g.globalAlpha = 0.86;
+    // a fresh sheet every frame, so it never piles up into a solid cover over the scene
+    const d = this.dust.getContext('2d');
+    d.globalCompositeOperation = 'source-over';
+    d.clearRect(0, 0, W, H);
+    d.drawImage(this.tex, 0, 0);
+    d.globalCompositeOperation = 'destination-out';
+    d.drawImage(this.holes, 0, 0);
+    this.g.globalAlpha = 0.7;
     this.g.drawImage(this.dust, 0, 0);
     this.g.globalAlpha = 1;
     this.drawGrains(dt, walkers, r, refill);
@@ -203,6 +233,35 @@ export class FloorFx {
     c.closePath();
   }
 
+  /** pieces of the live floor picture breaking off and dropping into the pit */
+  drawSlabs(p, q) {
+    const sw = this.src.width / W;
+    const sh = this.src.height / H;
+    for (const s of this.slabs) {
+      const t = Math.min(1, Math.max(0, (q - s.delay) / 0.45));
+      if (t >= 1) continue;
+      const fall = t * t;
+      const xs = s.pts.map((v) => v[0]);
+      const ys = s.pts.map((v) => v[1]);
+      const x0 = Math.min(...xs);
+      const y0 = Math.min(...ys);
+      const w = Math.max(...xs) - x0;
+      const h = Math.max(...ys) - y0;
+      p.save();
+      p.translate(s.cx + (W / 2 - s.cx) * fall * 0.3, s.cy + (H / 2 - s.cy) * fall * 0.3);
+      p.rotate(s.spin * fall);
+      p.scale(1 - fall * 0.75, 1 - fall * 0.75);
+      p.translate(-s.cx, -s.cy);
+      p.globalAlpha = 1 - fall;
+      p.beginPath();
+      s.pts.forEach(([x, y], i) => (i ? p.lineTo(x, y) : p.moveTo(x, y)));
+      p.closePath();
+      p.clip();
+      p.drawImage(this.src, x0 * sw, y0 * sh, w * sw, h * sh, x0, y0, w, h);
+      p.restore();
+    }
+  }
+
   drawCollapse(walkers) {
     const g = this.g;
     const spots = this.fx.spots || [];
@@ -214,8 +273,13 @@ export class FloorFx {
     const p = this.pit.getContext('2d');
     p.globalCompositeOperation = 'source-over';
     p.clearRect(0, 0, W, H);
-    p.fillStyle = `rgba(3,2,1,${Math.min(1, q * q * 1.15)})`;
-    p.fillRect(-20, -20, W + 40, H + 40);
+    p.fillStyle = '#030201';
+    p.fillRect(0, 0, W, H);
+    // far below: the same ground, small and dim
+    p.globalAlpha = 0.4;
+    p.drawImage(this.src, W * 0.2, H * 0.2, W * 0.6, H * 0.6);
+    p.globalAlpha = 1;
+    this.drawSlabs(p, q);
     p.globalCompositeOperation = 'destination-out';
     p.fillStyle = '#000';
     spots.forEach((s, i) => {
