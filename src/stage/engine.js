@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SCENES, cueAt, cueStageFor } from '../shared/scenes.js';
-import { LOOKS, SCREEN_PROFILES } from './looks.js';
+import { LOOKS, SCREEN_PROFILES, FLOOR_PICTURES } from './looks.js';
 import { Look } from './look.js';
 import { Particles } from './particles.js';
 import { Params } from './tween.js';
@@ -310,13 +310,13 @@ export class Engine {
     }
     this.gems?.setState(state, initial);
     this.state = state;
-    if (!this.vpool && this.profile.images) this.preloadVideos();
+    if (!this.vpool && this.profile.images && !this.profile.floorView) this.preloadVideos();
     this.syncMedia(state);
   }
 
   /** scene / cue picture or video (cue.stage.video, or the media of a scene the operator added) */
   syncMedia(state) {
-    if (!this.profile.images) return; // only the backdrop shows pictures / videos (floor and holo stay as they were)
+    if (!this.profile.images) return; // backdrop and floor show pictures / videos; holo stays text only
     const look = this.current;
     const st = this.cueStage || {};
     const sd = look ? SCENES[state.scene] : null;
@@ -327,8 +327,15 @@ export class Engine {
       url = `./scenes/${sd.media.file}`;
       isVideo = false;
     }
+    if (this.profile.floorView) {
+      // the floor never reuses the backdrop's media: it has its own view from above
+      const f = look ? FLOOR_PICTURES[SCENES[state.scene]?.id] : null;
+      const name = Array.isArray(f) ? f[Math.min(state.cue, f.length - 1)] : f;
+      url = name ? `./scenes/floor/${name}.jpg` : null;
+      isVideo = false;
+    }
     const loop = state.videoLoop ?? st.loop ?? true;
-    const key = url ? `${state.scene}|${url}|${this.cueStartedAt}` : '';
+    const key = url ? `${state.scene}|${url}|${isVideo ? this.cueStartedAt : ''}` : '';
     const m = this.media;
     if (key !== (m?.key || '')) {
       this.disposeMedia(m);

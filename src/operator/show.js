@@ -15,7 +15,7 @@ const DIG_STEP = 4;
  *   'log'     { kind, text }                   something worth logging
  */
 // every action that changes what the audience sees: refused while this page is on standby
-const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam', 'setVideoLoop', 'addScene', 'moveScene', 'removeScene', 'restoreScene', 'setCover', 'moveSceneTo', 'setLabel'];
+const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam', 'setVideoLoop', 'addScene', 'moveScene', 'removeScene', 'restoreScene', 'setCover', 'moveSceneTo', 'setLabel', 'setFloor'];
 
 export class Show extends EventTarget {
   constructor(channel, lock = null) {
@@ -175,12 +175,13 @@ export class Show extends EventTarget {
 
   resetShow() {
     const keep = this.state.seq;
-    const { gems, order, custom, covers, loopPrefs, labels } = this.state;
+    const { gems, order, custom, covers, loopPrefs, labels, floorFx } = this.state;
     this.state = makeInitialState();
     this.state.order = order;
     this.state.custom = custom;
     this.state.covers = covers || {};
     this.state.loopPrefs = loopPrefs || {};
+    if (floorFx) this.state.floorFx = { ...floorFx, mode: 'off' }; // spots and sizes are set-up, the effect is not
     this.state.labels = labels || {};
     this.state.seq = keep;
     if (gems) this.state.gems = { ...gems, drop: null }; // gem settings are operator preferences, not show progress
@@ -284,6 +285,20 @@ export class Show extends EventTarget {
     this.state.perf = !!on;
     this.commit('perf', { immediateSave: true });
     this.log('sys', on ? 'โหมดประสิทธิภาพ ON — ภาพฉายเบาลง · กล้อง 480p · โมเดลเดียวต่อฉาก' : 'โหมดประสิทธิภาพ OFF');
+  }
+
+  /* ------------------------------ interactive floor ------------------------------ */
+
+  /** floor effect mode / size / safe spots; `reset` repairs the ground and lays fresh dust */
+  setFloor({ reset, ...patch }) {
+    const prev = this.state.floorFx;
+    const next = { ...prev, ...patch };
+    if (reset) Object.assign(next, { mode: 'off', nonce: prev.nonce + 1 });
+    if (patch.mode === 'collapse') next.at = Date.now();
+    if (patch.mode === 'dust') next.nonce = prev.nonce + 1;
+    this.state.floorFx = next;
+    this.commit('floor');
+    if (reset || patch.mode) this.log('sys', `พื้นโต้ตอบ → ${next.mode === 'dust' ? 'ฝุ่นเปิดทาง' : next.mode === 'collapse' ? 'พื้นถล่ม' : 'ปกติ'}`);
   }
 
   /* ------------------------------ video loop / scene list ------------------------------ */

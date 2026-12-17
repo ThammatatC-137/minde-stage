@@ -1,0 +1,357 @@
+/**
+ * Interactive floor console: floor effects (manual), safe spots, and camera 2 looking at the floor.
+ * Camera 2 finds people and maps them through a 4-corner calibration into floor coordinates 0..1.
+ */
+import { FilesetResolver, ObjectDetector } from '@mediapipe/tasks-vision';
+import { h } from './ui.js';
+import { CameraDetector } from './camera.js';
+import { SCOPE_QUERY } from '../shared/protocol.js';
+
+const CAL_KEY = 'minde-floorcam';
+export const FLOOR_MODES = [
+  { id: 'off', th: 'ปกติ' },
+  { id: 'dust', th: 'ฝุ่นเปิดทาง' },
+  { id: 'collapse', th: 'พื้นถล่ม' },
+];
+const CORNERS = ['ซ้ายบน (ชิดฉาก)', 'ขวาบน (ชิดฉาก)', 'ขวาล่าง (ฝั่งคนดู)', 'ซ้ายล่าง (ฝั่งคนดู)'];
+const DEFAULT_QUAD = [
+  { x: 0, y: 0 },
+  { x: 1, y: 0 },
+  { x: 1, y: 1 },
+  { x: 0, y: 1 },
+];
+
+/** homography taking the 4 camera points to the unit square (Gaussian elimination on 8 unknowns) */
+function homography(src) {
+  const dst = DEFAULT_QUAD;
+  const m = [];
+  src.forEach((s, i) => {
+    const d = dst[i];
+    m.push([s.x, s.y, 1, 0, 0, 0, -d.x * s.x, -d.x * s.y, d.x]);
+    m.push([0, 0, 0, s.x, s.y, 1, -d.y * s.x, -d.y * s.y, d.y]);
+  });
+  for (let c = 0; c < 8; c++) {
+    let p = c;
+    for (let r = c + 1; r < 8; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r;
+    if (Math.abs(m[p][c]) < 1e-9) return null;
+    [m[c], m[p]] = [m[p], m[c]];
+    for (let r = 0; r < 8; r++) {
+      if (r === c) continue;
+      const f = m[r][c] / m[c][c];
+      for (let k = c; k < 9; k++) m[r][k] -= f * m[c][k];
+    }
+  }
+  const v = m.map((row, i) => row[8] / row[i]);
+  return (x, y) => {
+    const w = v[6] * x + v[7] * y + 1;
+    return { x: (v[0] * x + v[1] * y + v[2]) / w, y: (v[3] * x + v[4] * y + v[5]) / w };
+  };
+}
+
+export class FloorConsole {
+  constructor(show, channel, root, topbar) {
+    this.show = show;
+    this.channel = channel;
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(CAL_KEY)) || {};
+    } catch {
+      /* first run */
+    }
+    this.quad = saved.quad?.length === 4 ? saved.quad : DEFAULT_QUAD;
+    this.feet = saved.feet !== false;
+    this.deviceId = saved.deviceId || ''; // camera 2 choice; '' = the laptop's own
+    this.picking = null; // calibration points clicked so far
+    this.people = [];
+    this.mouse = null;
+    this.editing = false;
+    this.stream = null;
+    this.detector = null;
+    this.hadWalkers = false;
+    this.note = '';
+    this.modeButtons = [];
+    this.build(root, topbar);
+    this.listDevices();
+    show.addEventListener('change', () => this.render());
+    setInterval(() => this.tick(), 70);
+    this.render();
+  }
+
+  saveCal() {
+    localStorage.setItem(CAL_KEY, JSON.stringify({ quad: this.quad, feet: this.feet, deviceId: this.deviceId }));
+  }
+
+  get fx() {
+    return this.show.state.floorFx;
+  }
+
+  modeRow() {
+    return FLOOR_MODES.map((m) => {
+      const b = h('button', { class: 'mini floor-mode', onclick: () => this.show.setFloor({ mode: m.id }) }, m.th);
+      this.modeButtons.push({ b, id: m.id });
+      return b;
+    });
+  }
+
+  /** everything sits on the main page: floor picture and camera 2 side by side, the set-up folded away below */
+  build(root, topbar) {
+    const frame = h('iframe', { title: 'Floor monitor', tabindex: '-1' });
+    const load = () => (frame.src = `./stage.html?screen=floor&preview=1&op=${encodeURIComponent(this.show.lock?.id || '')}${SCOPE_QUERY}`);
+    frame.addEventListener('load', () => setTimeout(() => this.show.broadcast(), 300));
+    load();
+    const badge = h('span', { class: 'badge' }, 'จอยังไม่เปิด');
+    setInterval(() => {
+      const ok = topbar.pills.floor?.pill.classList.contains('ok');
+      badge.textContent = ok ? 'จอเชื่อมต่อแล้ว' : 'จอยังไม่เปิด';
+      badge.classList.toggle('floor-ok', !!ok);
+    }, 500);
+
+    this.pad = h('div', { class: 'fc-pad' });
+    this.marks = h('div', { class: 'fc-marks' });
+    this.sim = h('input', { type: 'checkbox', class: 'switch' }); // off: hovering the page must not move the real floor
+    this.editBtn = h('button', { class: 'mini', onclick: () => ((this.editing = !this.editing), this.render()) }, 'วางจุดยืน');
+    this.radius = h('input', { type: 'range', min: '0.05', max: '0.22', step: '0.005', oninput: (e) => this.show.setFloor({ radius: +e.target.value }) });
+    this.refill = h('input', { type: 'range', min: '0', max: '12', step: '0.5', oninput: (e) => this.show.setFloor({ refill: +e.target.value }) });
+    const pos = (e) => {
+      const r = this.pad.getBoundingClientRect();
+      return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+    };
+    this.pad.addEventListener('pointermove', (e) => (this.mouse = this.sim.checked && !this.editing ? pos(e) : null));
+    this.pad.addEventListener('pointerleave', () => (this.mouse = null));
+    this.pad.addEventListener('pointerdown', (e) => {
+      if (this.editing) this.show.setFloor({ spots: [...this.fx.spots, pos(e)].slice(-8) });
+    });
+
+    this.video = h('video', { muted: true, playsinline: true, autoplay: true });
+    this.video.muted = true;
+    this.overlay = h('canvas', { width: '640', height: '360' });
+    this.overlay.addEventListener('pointerdown', (e) => this.pickCorner(e));
+    this.device = h('select', { class: 'sel cam-dev', title: 'เลือกกล้อง 2' });
+    this.device.addEventListener('change', () => {
+      this.deviceId = this.device.value;
+      this.saveCal();
+      if (this.stream) this.openCamera();
+    });
+    navigator.mediaDevices?.addEventListener?.('devicechange', () => this.listDevices());
+    this.camBtn = h('button', { class: 'mini', onclick: () => (this.stream ? this.closeCamera() : this.openCamera()) }, '▶ เปิดกล้อง 2');
+    this.status = h('p', { class: 'fc-status' }, 'กล้อง 2 ยังปิดอยู่');
+    const feet = h('input', { type: 'checkbox', class: 'switch' });
+    feet.checked = this.feet;
+    feet.addEventListener('change', () => ((this.feet = feet.checked), this.saveCal()));
+
+    const slider = (label, input) => h('label', { class: 'fc-slider' }, h('span', {}, label), input);
+    const toggle = (input, label) => h('label', { class: 'toggle small inline' }, input, h('span', {}, h('b', {}, label)));
+    const more = h(
+      'div',
+      { class: 'fc-more', hidden: true },
+      h(
+        'div',
+        {},
+        h('div', { class: 'fc-row' }, this.editBtn, h('button', { class: 'mini', onclick: () => this.show.setFloor({ spots: [] }) }, 'ลบจุดยืน'), toggle(this.sim, 'ลองด้วยเมาส์')),
+        slider('วงรอบตัว', this.radius),
+        slider('ฝุ่นปิดกลับ (วิ)', this.refill),
+      ),
+      h(
+        'div',
+        {},
+        h('div', { class: 'fc-row' }, h('button', { class: 'mini', onclick: () => ((this.picking = []), this.render()) }, 'ปรับ 4 มุมพื้น'), h('button', { class: 'mini', onclick: () => ((this.quad = DEFAULT_QUAD), (this.picking = null), this.saveCal(), this.render()) }, 'รีเซ็ตมุม')),
+        h('div', { class: 'fc-row' }, toggle(feet, 'จับที่เท้า')),
+      ),
+    );
+    const moreBtn = h('button', { class: 'mini', onclick: () => {
+      more.hidden = !more.hidden;
+      if (more.hidden) this.editing = false;
+      moreBtn.classList.toggle('on', !more.hidden);
+      this.render();
+    } }, '⚙ ตั้งค่าพื้น');
+
+    root.append(
+      h('div', { class: 'pane-head' }, h('span', { class: 'mon-tag floor' }, 'FLOOR'), h('span', { class: 'prog-label' }, 'โปรเจกเตอร์ 2 + กล้อง 2'), badge,
+        h('button', { class: 'mini', title: 'โหลดจอพรีวิวใหม่', onclick: load }, '⟳')),
+      h(
+        'div',
+        { class: 'fc-body' },
+        h(
+          'div',
+          { class: 'fc-pair' },
+          h('div', { class: 'fc-screen' }, frame, this.marks, this.pad),
+          h('div', { class: 'fc-cam' }, this.video, this.overlay),
+          h('div', { class: 'fc-row' }, ...this.modeRow(), h('button', { class: 'mini', onclick: () => this.show.setFloor({ reset: true }) }, 'ซ่อม / ล้าง')),
+          h('div', { class: 'fc-row' }, this.device, h('button', { class: 'mini', title: 'ค้นหากล้องใหม่', onclick: () => this.listDevices() }, '⟳'), this.camBtn),
+        ),
+        h('div', { class: 'fc-row' }, h('button', { class: 'mini fc-open', title: 'เปิดจอพื้นบนโปรเจกเตอร์ตัวที่ 2 แล้วคลิกหนึ่งครั้งที่หน้านั้นเพื่อเต็มจอ', onclick: () => topbar.openOnProjector('floor') }, '⛶ เปิดบนโปรเจกเตอร์ 2'), moreBtn),
+        this.status,
+        more,
+      ),
+    );
+  }
+
+  async listDevices() {
+    const cams = await navigator.mediaDevices?.enumerateDevices().then((all) => all.filter((d) => d.kind === 'videoinput')).catch(() => []) || [];
+    this.cams = cams;
+    this.device.replaceChildren(
+      h('option', { value: '' }, 'กล้องในเครื่อง (อัตโนมัติ) · Built-in'),
+      // before camera permission the browser hides names and ids: nothing to choose from yet
+      ...cams.filter((c) => c.deviceId).map((c, i) => h('option', { value: c.deviceId }, c.label || `กล้อง ${i + 1}`)),
+    );
+    this.device.value = cams.some((c) => c.deviceId === this.deviceId) ? this.deviceId : '';
+  }
+
+  async grab(id) {
+    const video = { width: { ideal: 640 }, height: { ideal: 360 }, ...(id ? { deviceId: { exact: id } } : {}) };
+    return navigator.mediaDevices.getUserMedia({ video, audio: false });
+  }
+
+  /** open the chosen camera; if it cannot be opened, say why and use the laptop's own instead */
+  async openCamera() {
+    this.release();
+    this.camBtn.textContent = 'กำลังเปิด…';
+    try {
+      await this.listDevices();
+      const builtIn = CameraDetector.pickBuiltIn(this.cams)?.deviceId || '';
+      let fallback = '';
+      try {
+        this.stream = await this.grab(this.device.value || builtIn);
+      } catch (err) {
+        if (err?.name === 'NotAllowedError' || !this.device.value) throw err;
+        fallback = `เปิด ${this.device.selectedOptions[0]?.textContent} ไม่ได้ จึงใช้กล้องในเครื่องแทน`;
+        this.stream = await this.grab(builtIn);
+      }
+      this.stream.getVideoTracks()[0].addEventListener('ended', () => {
+        this.closeCamera();
+        this.status.textContent = 'กล้อง 2 หลุด (สายหลุด?) เสียบแล้วกดเปิดใหม่';
+      });
+      this.video.srcObject = this.stream;
+      await this.video.play();
+      await this.listDevices(); // names are readable now
+      const label = this.stream.getVideoTracks()[0].label || 'กล้อง';
+      this.note = fallback || `ใช้ ${label}`;
+      this.status.textContent = this.note;
+      if (fallback) this.show.log('sys', `⚠ ${fallback}`);
+      if (!this.detector) {
+        this.status.textContent = 'กำลังโหลดตัวจับคน…';
+        const fileset = await FilesetResolver.forVisionTasks(new URL('./mediapipe', location.href).href.replace(/\/$/, ''));
+        const make = (delegate) =>
+          ObjectDetector.createFromOptions(fileset, {
+            baseOptions: { modelAssetPath: new URL('./models/efficientdet_lite0.tflite', location.href).href, delegate },
+            runningMode: 'VIDEO',
+            scoreThreshold: 0.35,
+            maxResults: 8,
+            categoryAllowlist: ['person'],
+          });
+        this.detector = await make('GPU').catch(() => make('CPU'));
+      }
+      this.show.log('sys', `เปิดกล้อง 2 (พื้น): ${label}`);
+    } catch (err) {
+      this.closeCamera();
+      const why = {
+        NotAllowedError: 'เบราว์เซอร์ยังไม่ได้รับอนุญาตให้ใช้กล้อง (กดรูปกล้องที่แถบที่อยู่แล้วเลือก "อนุญาต")',
+        NotFoundError: 'ไม่พบกล้อง',
+        NotReadableError: 'โปรแกรมอื่นกำลังใช้กล้องอยู่ (Zoom, Line, กล้อง Windows)',
+      }[err?.name] || err?.message || String(err);
+      this.status.textContent = `เปิดกล้อง 2 ไม่สำเร็จ: ${why}`;
+      this.show.log('sys', `เปิดกล้อง 2 ไม่สำเร็จ: ${why}`);
+    }
+    this.render();
+  }
+
+  release() {
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = null;
+    this.video.srcObject = null;
+    this.people = [];
+  }
+
+  closeCamera() {
+    this.release();
+    this.status.textContent = 'กล้อง 2 ปิดอยู่';
+    this.render();
+  }
+
+  pickCorner(e) {
+    if (!this.picking) return;
+    const r = this.overlay.getBoundingClientRect();
+    this.picking.push({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height });
+    if (this.picking.length === 4) {
+      if (homography(this.picking)) {
+        this.quad = this.picking;
+        this.saveCal();
+        this.show.log('sys', 'บันทึก 4 มุมพื้นของกล้อง 2 แล้ว');
+      }
+      this.picking = null;
+    }
+    this.render();
+  }
+
+  detect() {
+    const v = this.video;
+    if (!this.stream || !this.detector || v.readyState < 2 || !v.videoWidth || v.currentTime === this.lastFrame) return;
+    this.lastFrame = v.currentTime;
+    const res = this.detector.detectForVideo(v, performance.now());
+    const map = homography(this.quad);
+    this.people = res.detections.map(({ boundingBox: b }) => {
+      const cam = { x: (b.originX + b.width / 2) / v.videoWidth, y: (b.originY + b.height * (this.feet ? 0.97 : 0.5)) / v.videoHeight };
+      return { cam, box: { x: b.originX / v.videoWidth, y: b.originY / v.videoHeight, w: b.width / v.videoWidth, h: b.height / v.videoHeight }, floor: map(cam.x, cam.y) };
+    });
+    const inside = this.people.filter((p) => this.onFloor(p.floor)).length;
+    this.status.textContent = `${this.note} · ตรวจพบ ${this.people.length} คน · อยู่ในพื้นที่เล่น ${inside} คน`;
+  }
+
+  onFloor(p) {
+    return p.x > -0.05 && p.x < 1.05 && p.y > -0.05 && p.y < 1.05;
+  }
+
+  tick() {
+    this.detect();
+    const points = this.people.map((p) => p.floor).filter((p) => this.onFloor(p));
+    if (this.mouse) points.push(this.mouse);
+    if (this.show.active && (points.length || this.hadWalkers)) this.channel.post({ type: 'walkers', points });
+    this.hadWalkers = points.length > 0;
+    this.drawCam();
+  }
+
+  drawCam() {
+    const g = this.overlay.getContext('2d');
+    const { width: w, height: ht } = this.overlay;
+    g.clearRect(0, 0, w, ht);
+    const quad = this.picking || this.quad;
+    g.strokeStyle = '#4fb3c8';
+    g.fillStyle = '#4fb3c8';
+    g.lineWidth = 2;
+    g.beginPath();
+    quad.forEach((p, i) => (i ? g.lineTo(p.x * w, p.y * ht) : g.moveTo(p.x * w, p.y * ht)));
+    if (!this.picking) g.closePath();
+    g.stroke();
+    quad.forEach((p, i) => {
+      g.beginPath();
+      g.arc(p.x * w, p.y * ht, 6, 0, Math.PI * 2);
+      g.fill();
+      g.font = '16px sans-serif';
+      g.fillText(String(i + 1), Math.min(w - 12, p.x * w + 8), Math.max(16, p.y * ht - 6));
+    });
+    for (const p of this.people) {
+      g.strokeStyle = this.onFloor(p.floor) ? '#7fe3a0' : '#e0782a';
+      g.strokeRect(p.box.x * w, p.box.y * ht, p.box.w * w, p.box.h * ht);
+      g.beginPath();
+      g.arc(p.cam.x * w, p.cam.y * ht, 5, 0, Math.PI * 2);
+      g.stroke();
+    }
+    if (this.picking) {
+      g.fillStyle = '#fff';
+      g.font = '18px sans-serif';
+      g.fillText(`คลิกมุม ${this.picking.length + 1}: ${CORNERS[this.picking.length]}`, 12, 24);
+    }
+  }
+
+  render() {
+    const fx = this.fx;
+    this.modeButtons.forEach(({ b, id }) => b.classList.toggle('on', fx.mode === id));
+    this.editBtn.classList.toggle('on', this.editing);
+    if (document.activeElement !== this.radius) this.radius.value = fx.radius;
+    if (document.activeElement !== this.refill) this.refill.value = fx.refill;
+    this.camBtn.textContent = this.stream ? '■ ปิดกล้อง 2' : '▶ เปิดกล้อง 2';
+    this.marks.replaceChildren(
+      ...(this.editing ? fx.spots.map((s, i) => h('i', { style: { left: `${s.x * 100}%`, top: `${s.y * 100}%` } }, String(i + 1))) : []),
+    );
+  }
+}

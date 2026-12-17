@@ -10,6 +10,7 @@ import { SCREEN_PROFILES } from './looks.js';
 import { Engine } from './engine.js';
 import { Overlays } from './overlays.js';
 import { SelfLayer } from './selflayer.js';
+import { FloorFx } from './floorfx.js';
 
 const params = new URLSearchParams(location.search);
 const screen = SCREEN_PROFILES[params.get('screen')] ? params.get('screen') : 'backdrop';
@@ -49,6 +50,7 @@ try {
 }
 const overlays = new Overlays({ ...SCREEN_PROFILES[screen], id: screen });
 const selfLayer = screen === 'backdrop' ? new SelfLayer(engine) : null;
+const floorFx = screen === 'floor' ? new FloorFx(canvas) : null;
 
 /* ---------------- state sync ---------------- */
 let lastPulse = {};
@@ -62,6 +64,7 @@ function applyState(state, initial = false) {
   current = state;
   engine.applyState(state, { initial });
   overlays.update(state);
+  floorFx?.setState(state);
   // one-shot pulses: fire only if the counter advanced and the pulse is recent
   for (const p of PULSES) {
     const ps = state.pulses?.[p];
@@ -118,7 +121,7 @@ let ignored = 0;
 const channel = openChannel(
   (msg, via) => {
     if (!msg || typeof msg !== 'object') return;
-    if ((msg.type === 'state' || msg.type === 'hands' || msg.type === 'mask' || msg.type === 'spots' || msg.type === 'self') && !fromActiveOperator(msg, via)) return;
+    if ((msg.type === 'state' || msg.type === 'hands' || msg.type === 'mask' || msg.type === 'spots' || msg.type === 'self' || msg.type === 'walkers') && !fromActiveOperator(msg, via)) return;
     if (msg.type === 'state' && msg.state) {
       applyState(msg.state, current === null);
       if (!gotState) {
@@ -133,6 +136,7 @@ const channel = openChannel(
         engine.setHands(msg.hands, msg);
       } else if (!torchOwner.sid || msg._sid === torchOwner.sid || now - torchOwner.t > 700) engine.setHands([], msg);
     } else if (msg.type === 'spots' && Array.isArray(msg.spots)) engine.setSpots(msg.spots, msg);
+    else if (msg.type === 'walkers') floorFx?.setWalkers(msg.points);
     else if (msg.type === 'mask') engine.setMask(msg);
     else if (msg.type === 'self') selfLayer?.set(msg);
   },

@@ -242,12 +242,21 @@ export const LOOKS = [
 /**
  * Screen profiles — the same engine renders different outputs.
  *  backdrop: full cinematic look (images, parallax, particles)
- *  floor:    top-down rock floor for a floor projector: cracks, ore glow, dust (no images yet)
+ *  floor:    floor projector: a top-down picture of the ground for each scene (public/scenes/floor)
  *  holo:     black background + hologram rings/text only (Pepper's-ghost / gauze)
  */
+/** floor picture per scene id, unfolded from that scene's own backdrop so the two join up (public/scenes/floor/<name>.jpg); an array picks by cue */
+export const FLOOR_PICTURES = {
+  s01: 'city',
+  s01b: 'city_new',
+  s02: ['entrance', 'mine', 'mine'],
+  s03sp: ['spider_walk', 'spider_nest', 'spider_nest'],
+  s03sp2: 'spider_giant',
+};
+
 export const SCREEN_PROFILES = {
   backdrop: { images: true, parallax: true, particles: true, shafts: true, frame: true, styleOverride: null, holoRing: false, crackOrigin: [0.5, 0.12], captions: true },
-  floor: { images: false, parallax: false, particles: true, shafts: false, frame: false, styleOverride: 8, holoRing: false, crackOrigin: [0.5, 0.5], captions: false },
+  floor: { images: true, floorView: true, parallax: false, particles: true, shafts: false, frame: false, styleOverride: 8, holoRing: false, crackOrigin: [0.5, 0.5], captions: false },
   holo: { images: false, parallax: false, particles: false, shafts: false, frame: false, styleOverride: 9, holoRing: true, crackOrigin: [0.5, 0.5], captions: true },
 };
 

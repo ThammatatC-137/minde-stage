@@ -80,7 +80,7 @@ export class Look {
     this.buildBackground();
     if (this.profile.shafts && this.def.shafts) this.buildShafts();
     if (this.profile.styleOverride !== 9) this.buildGlows();
-    if (this.profile.images) this.buildOverlays();
+    if (this.profile.images && !this.profile.floorView) this.buildOverlays();
     if (this.profile.parallax) this.buildCreatures();
     if (this.profile.frame && this.def.frame) this.buildFrame();
     if (this.frameLayer && this.overlays?.some((l) => l.def.occluder)) this.frameLayer.mesh.visible = false;
@@ -141,7 +141,7 @@ export class Look {
     });
     this.bg = this.addPlane(this.bgMat, BG_Z, 1.12, 'bg', 0);
 
-    if (this.profile.images && this.sceneDef.image) {
+    if (this.profile.images && !this.profile.floorView && this.sceneDef.image) {
       loadOptionalTexture(`./scenes/${this.sceneDef.image}`, SCENE_IMAGE_EXTS).then((tex) => {
         if (!tex || this.disposed) return;
         this.bgTex = tex;

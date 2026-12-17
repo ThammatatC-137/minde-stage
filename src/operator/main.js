@@ -18,7 +18,8 @@ import { Show } from './show.js';
 import { AudioDeck } from './audio.js';
 import { detection } from './detection.js';
 import { SceneSwitcher } from './switcher.js';
-import { TopBar, FloorMonitor, Monitors, EffectsPanel, TriggerPanel, AudioPanel, EventLog } from './panels.js';
+import { FloorConsole } from './floorconsole.js';
+import { TopBar, Monitors, EffectsPanel, TriggerPanel, AudioPanel, EventLog } from './panels.js';
 import { TorchFeed } from './torch.js';
 import { CameraDetector, CamPanel } from './camera.js';
 import { SelfView } from './selfview.js';
@@ -93,7 +94,8 @@ show.addEventListener('log', (e) => log.add(e.detail.kind, e.detail.text));
 const torch = new TorchFeed(channel);
 new SceneSwitcher(document.getElementById('scene-grid'), document.getElementById('subcues'), document.getElementById('transport'), show);
 new Monitors(show, torch);
-new FloorMonitor(document.getElementById('floor-mon'), show, topbar);
+const floorConsole = new FloorConsole(show, channel, document.getElementById('floor-mon'), topbar);
+floorConsole.render();
 const camPanelEl = document.getElementById('cam-panel');
 const camera = new CameraDetector(camPanelEl.querySelector('.cam-video'));
 const plan = new ModelPlan(show);
@@ -102,6 +104,7 @@ const effects = new EffectsPanel(document.getElementById('effects'), show, torch
 new ModelsPanel(effects.bodies.models, plan, camera, show);
 new TriggerPanel(document.getElementById('triggers'), show, detection);
 new AudioPanel(document.getElementById('audio'), show, deck);
+initBottomTabs();
 // debug / test handles (DevTools): mindeTorch.setMouse({x:.5,y:.5}), mindeCamera.activeIds, mindeCamera.models, mindePlan.config()
 window.mindeTorch = torch;
 window.mindeCamera = camera;
@@ -109,6 +112,19 @@ new SelfView({ video: camPanelEl.querySelector('.cam-video'), detector: camera, 
 window.mindeShow = show;
 window.mindePlan = plan;
 window.mindeDeck = deck;
+
+/* ---------------- bottom area: one thing at a time ---------------- */
+function initBottomTabs() {
+  const row = document.querySelector('.bottom-row');
+  const tabs = [['floor-mon', 'พื้น + กล้อง 2'], ['log', 'บันทึกเหตุการณ์']];
+  const buttons = tabs.map(([id, label]) => h('button', { class: 'mini', onclick: () => select(id) }, label));
+  const select = (id) => tabs.forEach(([tab], i) => {
+    document.getElementById(tab).classList.toggle('tab-on', tab === id);
+    buttons[i].classList.toggle('on', tab === id);
+  });
+  row.prepend(h('div', { class: 'bottom-tabs' }, ...buttons));
+  select('floor-mon');
+}
 
 /* ---------------- standby banner + takeover ---------------- */
 const banner = h('div', { class: 'standby-banner', hidden: true });
