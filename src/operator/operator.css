@@ -1221,10 +1221,11 @@ body.op { grid-template-columns: minmax(0, 1fr); }
 body.op .grid { grid-template-columns: minmax(250px, 18%) minmax(0, 1fr) minmax(300px, 22%); }
 .col-right > #audio .panel-head, .col-right > #audio .pane-head { flex-wrap: wrap; gap: 4px; }
 
-/* floor pictures keep the full half-width each; on a short window the middle column scrolls */
-body.op:not(.narrow) .col-center { grid-template-rows: auto auto; align-content: start; overflow-y: auto; }
-body.op:not(.narrow) .bottom-row, body.op:not(.narrow) .bottom-row > .panel { flex: none; min-height: 0; }
-body.op:not(.narrow) .fc-body { overflow: visible; }
+/* PGM/CAM and the floor share one width that follows the window height, so everything shows at once;
+   the floor pictures stay about 10% smaller than PGM/CAM */
+body.op:not(.narrow) .col-center { container-type: size; }
+body.op:not(.narrow) .col-center > .monitors, body.op:not(.narrow) .col-center > .bottom-row { width: clamp(560px, calc((100cqh - 290px) * 1.87 + 30px), 100%); justify-self: center; }
+body.op:not(.narrow) .fc-pair > .fc-screen, body.op:not(.narrow) .fc-pair > .fc-cam { width: 90%; justify-self: center; align-self: start; }
 
 /* ---- phone / upright tablet: one column, the page scrolls ---- */
 html.narrow { overflow: auto; height: auto; }
