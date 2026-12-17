@@ -48,6 +48,7 @@ uniform float uTime, uStyle, uAspect, uHasTex, uOre, uOrePulse, uSeed, uZoom, uF
 uniform sampler2D uTex, uTexB;
 uniform vec2 uTexScale, uPan, uLamp;
 uniform vec3 uFloor; // floor output: xy = vanishing point (y from the top), z = on
+uniform float uFloorRot; // floor picture turned by 0..3 quarter turns
 uniform vec3 uColA, uColB, uAccent, uAccent2;
 uniform vec4 uParams; // x veins, y crystals, z central ore cluster, w tunnel speed
 varying vec2 vUv;
@@ -195,10 +196,14 @@ void main(){
   else col = vec3(0.0);
   if (uHasTex > 0.001){
     vec2 tuv = (uv - 0.5) * uTexScale / uZoom + 0.5 + uPan;
-    float depth = 1.0 - uv.y; // floor: 0 = the edge against the backdrop, 1 = at the audience
+    vec2 q = uv; // floor: the picture can be turned to suit how the projector hangs
+    if (uFloorRot > 2.5) q = vec2(1.0 - uv.y, uv.x);
+    else if (uFloorRot > 1.5) q = 1.0 - uv;
+    else if (uFloorRot > 0.5) q = vec2(uv.y, 1.0 - uv.x);
+    float depth = 1.0 - q.y; // floor: 0 = the edge against the backdrop, 1 = at the audience
     if (uFloor.z > 0.5) {
       float k = 1.0 / (1.0 + depth);
-      tuv = vec2(uFloor.x + (uv.x - uFloor.x) * k, 1.0 - (uFloor.y + (1.0 - uFloor.y) * k));
+      tuv = vec2(uFloor.x + (q.x - uFloor.x) * k, 1.0 - (uFloor.y + (1.0 - uFloor.y) * k));
     }
     vec3 tc = texture2D(uTex, tuv).rgb;
     if (uMixB > 0.001) tc = mix(tc, texture2D(uTexB, tuv).rgb, uMixB); // cue-to-cue crossfade of two videos

@@ -108,6 +108,7 @@ export class FloorConsole {
 
     this.pad = h('div', { class: 'fc-pad' });
     this.marks = h('div', { class: 'fc-marks' });
+    this.rotBtn = h('button', { class: 'mini', title: 'หมุนภาพฉากบนพื้น ทีละ 90°', onclick: () => this.show.setFloor({ rot: ((this.fx.rot || 0) + 1) % 4 }) });
     this.sim = h('input', { type: 'checkbox', class: 'switch' }); // off: hovering the page must not move the real floor
     this.editBtn = h('button', { class: 'mini', onclick: () => ((this.editing = !this.editing), this.render()) }, 'วางจุดยืน');
     this.radius = h('input', { type: 'range', min: '0.05', max: '0.22', step: '0.005', oninput: (e) => this.show.setFloor({ radius: +e.target.value }) });
@@ -176,7 +177,7 @@ export class FloorConsole {
           { class: 'fc-pair' },
           h('div', { class: 'fc-screen' }, frame, this.marks, this.pad),
           h('div', { class: 'fc-cam' }, this.video, this.overlay),
-          h('div', { class: 'fc-row' }, ...this.modeRow(), h('button', { class: 'mini', onclick: () => this.show.setFloor({ reset: true }) }, 'ซ่อม / ล้าง')),
+          h('div', { class: 'fc-row' }, ...this.modeRow(), h('button', { class: 'mini', onclick: () => this.show.setFloor({ reset: true }) }, 'ซ่อม / ล้าง'), this.rotBtn),
           h('div', { class: 'fc-row' }, this.device, h('button', { class: 'mini', title: 'ค้นหากล้องใหม่', onclick: () => this.listDevices() }, '⟳'), this.camBtn),
         ),
         h('div', { class: 'fc-row' }, h('button', { class: 'mini fc-open', title: 'เปิดจอพื้นบนโปรเจกเตอร์ตัวที่ 2 แล้วคลิกหนึ่งครั้งที่หน้านั้นเพื่อเต็มจอ', onclick: () => topbar.openOnProjector('floor') }, '⛶ เปิดบนโปรเจกเตอร์ 2'), moreBtn),
@@ -347,6 +348,7 @@ export class FloorConsole {
     const fx = this.fx;
     this.modeButtons.forEach(({ b, id }) => b.classList.toggle('on', fx.mode === id));
     this.editBtn.classList.toggle('on', this.editing);
+    this.rotBtn.textContent = `⤾ หมุนภาพพื้น ${(fx.rot || 0) * 90}°`;
     if (document.activeElement !== this.radius) this.radius.value = fx.radius;
     if (document.activeElement !== this.refill) this.refill.value = fx.refill;
     this.camBtn.textContent = this.stream ? '■ ปิดกล้อง 2' : '▶ เปิดกล้อง 2';

@@ -402,7 +402,7 @@ export class Monitors {
 /* Right column: tabbed Effects / Torch / Calibration                       */
 /* ======================================================================= */
 export class EffectsPanel {
-  constructor(root, show, torch, plan = null) {
+  constructor(root, show, torch, plan = null, fxSound = null) {
     this.show = show;
     this.torch = torch;
     this.plan = plan;
@@ -426,13 +426,17 @@ export class EffectsPanel {
     addTab('models', 'โมเดล', 'MODELS'); // filled by ModelsPanel (operator/models.js)
     this.bodies = bodies;
 
-    const head = h('div', { class: 'panel-head tabs-head' }, tabBar, h('button', { class: 'mini', title: 'คืนค่าเริ่มต้นของคิวปัจจุบัน', onclick: () => s.resetSceneFx() }, '↺ ค่าฉาก'));
+    const head = h('div', { class: 'panel-head tabs-head' }, tabBar);
 
     /* ---- FX tab ---- */
     const fxList = this.sliderList(FX_SPEC);
     const groupHead = (th, en) => h('div', { class: 'fx-group' }, h('b', {}, th), h('small', {}, en));
     fxList.querySelector('.fx-dimmer')?.before(groupHead('ภาพรวม', 'MASTER'));
     fxList.querySelector('.fx-crack')?.before(groupHead('เอฟเฟกต์ฉาก', 'SCENE FX'));
+    const soundSw = h('input', { type: 'checkbox', class: 'switch' });
+    soundSw.checked = !!fxSound?.on;
+    soundSw.addEventListener('change', () => fxSound?.setOn(soundSw.checked));
+    fxList.querySelector('.fx-crack')?.before(h('label', { class: 'toggle small inline' }, soundSw, h('span', {}, h('b', {}, 'เสียงตามเอฟเฟกต์'))));
     fxBody.append(fxList);
     this.thermal = h('input', { type: 'checkbox', class: 'switch' });
     this.thermal.addEventListener('change', () => s.setFx('thermal', this.thermal.checked, { log: true, fadeMs: 600 }));
@@ -514,7 +518,9 @@ export class EffectsPanel {
 
     window.addEventListener('minde-mode', (e) => e.detail === 'show' && ['cal', 'models'].includes(localStorage.getItem('minde-stage:fx-tab')) && this.showTab('fx'));
     root.append(head, ...Object.values(bodies));
-    this.showTab(localStorage.getItem('minde-stage:fx-tab') || 'fx');
+    this.tabs.cal.style.display = 'none'; // calibration is not used in this show (saved values still apply)
+    const lastTab = localStorage.getItem('minde-stage:fx-tab');
+    this.showTab(lastTab && lastTab !== 'cal' ? lastTab : 'fx');
     show.addEventListener('change', () => this.refresh());
     this.refresh();
   }

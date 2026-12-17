@@ -130,6 +130,7 @@ export class Look {
         uTexB: { value: blankTex() },
         uMixB: { value: 0 },
         uFloor: { value: new THREE.Vector3(0.5, 0.5, 0) }, // floor output: vanishing point of the ground, on
+        uFloorRot: { value: 0 },
         uTexScale: { value: new THREE.Vector2(1, 1) },
         uPan: { value: new THREE.Vector2(0, 0) },
         uLamp: { value: new THREE.Vector2(...d.lamp) },

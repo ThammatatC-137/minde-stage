@@ -514,7 +514,7 @@ export const SCENES = [
         note: 'เล่นครั้งเดียวแล้วค้างภาพสุดท้าย',
         fxFade: 1.5,
         fx: {},
-        stage: { drift: 0, video: 'video/s1b_cue2_zoom', loop: false },
+        stage: { drift: 0, video: 'video/s1b_cue2_zoom_match', loop: false },
         audio: [],
       },
       {
@@ -524,7 +524,7 @@ export const SCENES = [
         note: 'วิดีโอเมือง วนซ้ำ',
         fxFade: 1.5,
         fx: {},
-        stage: { drift: 0, video: 'video/cue3_city_loop', loop: true },
+        stage: { drift: 0, video: 'video/s1b_cue3_city_loop', loop: true },
         audio: [],
       },
     ],

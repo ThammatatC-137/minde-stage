@@ -1206,7 +1206,7 @@ body.mode-show .tab-body .fx-row { padding: 4px 0; }
 .fc-status { margin: 6px 0 0; }
 
 .col-center { grid-template-rows: auto minmax(0, 1fr); }
-@media (min-width: 1100px) { body.op { grid-template-columns: minmax(0, 1fr); } }
+body.op { grid-template-columns: minmax(0, 1fr); }
 /* buttons above the pictures, so a short window never hides a control (only the pictures scroll) */
 .fc-body { display: flex; flex-direction: column; }
 .fc-body > * { flex: none; order: 1; }
@@ -1218,5 +1218,35 @@ body.mode-show .tab-body .fx-row { padding: 4px 0; }
 .col-right > #audio { display: flex; flex-direction: column; flex: 1 1 0; min-height: 220px; }
 .col-right > .effects { flex: 0 1 auto; min-height: 0; max-height: 58%; }
 /* narrower side columns, so the screens in the middle get the room */
-@media (min-width: 1100px) { body.op .grid { grid-template-columns: minmax(250px, 18%) minmax(0, 1fr) minmax(300px, 22%); } }
+body.op .grid { grid-template-columns: minmax(250px, 18%) minmax(0, 1fr) minmax(300px, 22%); }
 .col-right > #audio .panel-head, .col-right > #audio .pane-head { flex-wrap: wrap; gap: 4px; }
+
+/* floor pictures shrink to the height that is left, so they are never cut off */
+.fc-body { container-type: size; }
+.fc-pair > .fc-screen, .fc-pair > .fc-cam { width: clamp(230px, calc((100cqh - 140px) * 16 / 9), 100%); justify-self: center; align-self: start; }
+
+/* ---- phone / upright tablet: one column, the page scrolls ---- */
+html.narrow { overflow: auto; height: auto; }
+html.narrow body.op { display: flex; flex-direction: column; height: auto; min-height: 100%; overflow: visible; }
+body.op.narrow .topbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; }
+body.op.narrow .topbar > * { flex-wrap: wrap; min-width: 0; max-width: 100%; }
+body.op.narrow .grid { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+body.op.narrow .col, body.op.narrow .col-center, body.op.narrow .bottom-row { display: flex; flex-direction: column; flex: none; min-height: 0; }
+body.op.narrow .panel { flex: none; min-width: 0; }
+body.op.narrow .col-left .scenes-panel, body.op.narrow .col-left .subcue-panel { max-height: none; min-height: 0; }
+body.op.narrow .scene-grid-inner, body.op.narrow .scene-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+body.op.narrow .scene-grid-inner { grid-column: 1 / -1; }
+body.op.narrow .monitors { grid-template-columns: minmax(0, 1fr); }
+body.op.narrow .col-right > .effects { max-height: none; }
+body.op.narrow .col-right > #audio { flex: none; min-height: 0; }
+body.op.narrow .bottom-row > .panel { flex: none; }
+body.op.narrow .bottom-row .log .log-list { max-height: 260px; }
+body.op.narrow .fc-body { container-type: normal; overflow: visible; }
+body.op.narrow .fc-pair { display: flex; flex-direction: column; }
+body.op.narrow .fc-pair > .fc-screen, body.op.narrow .fc-pair > .fc-cam { width: 100%; margin-bottom: 8px; }
+body.op.narrow .footer { display: none; }
+
+body.op.narrow .fx-extra, body.op.narrow .fx-row > div { flex-wrap: wrap; min-width: 0; }
+body.op.narrow .tab-body .fx-row { grid-template-columns: 96px minmax(0, 1fr) 42px; }
+body.op.narrow .tab-body[data-tab="fx"] .toggles.two { grid-template-columns: 1fr 1fr; }
+body.op.narrow .panel-body { overflow-x: hidden; }

@@ -636,6 +636,8 @@ export class Engine {
 
     // ---- look updates
     const ctx = { t, dt, fx, sp, px: this.px };
+    const floorRot = this.current?.bgMat.uniforms.uFloorRot;
+    if (floorRot) floorRot.value = this.state?.floorFx?.rot || 0;
     this.current?.update(ctx);
     if (this.prev) this.prev.update(ctx);
 

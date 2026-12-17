@@ -18,6 +18,7 @@ import { Show } from './show.js';
 import { AudioDeck } from './audio.js';
 import { detection } from './detection.js';
 import { SceneSwitcher } from './switcher.js';
+import { FxSound } from './fxsound.js';
 import { FloorConsole } from './floorconsole.js';
 import { TopBar, Monitors, EffectsPanel, TriggerPanel, AudioPanel, EventLog } from './panels.js';
 import { TorchFeed } from './torch.js';
@@ -88,6 +89,9 @@ deck.play = (...args) => {
 };
 
 /* ---------------- UI ---------------- */
+const fxSound = new FxSound(show, deck);
+const stopDeck = deck.stopAll.bind(deck);
+deck.stopAll = (...args) => (fxSound.stopAll(), stopDeck(...args)); // Esc / "stop all" silences effects too
 const topbar = new TopBar(show, outputs);
 const log = new EventLog(document.getElementById('log'), () => fmtClock(topbar.elapsed()));
 show.addEventListener('log', (e) => log.add(e.detail.kind, e.detail.text));
@@ -100,7 +104,7 @@ const camPanelEl = document.getElementById('cam-panel');
 const camera = new CameraDetector(camPanelEl.querySelector('.cam-video'));
 const plan = new ModelPlan(show);
 const camPanel = new CamPanel(camPanelEl, camera, torch, show, plan);
-const effects = new EffectsPanel(document.getElementById('effects'), show, torch, plan);
+const effects = new EffectsPanel(document.getElementById('effects'), show, torch, plan, fxSound);
 new ModelsPanel(effects.bodies.models, plan, camera, show);
 new TriggerPanel(document.getElementById('triggers'), show, detection);
 new AudioPanel(document.getElementById('audio'), show, deck);

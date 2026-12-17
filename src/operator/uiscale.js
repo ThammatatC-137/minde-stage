@@ -33,12 +33,16 @@ export function applyUiScale() {
   const H = window.innerHeight;
   const want = UI_SIZES.find((s) => s.id === level).zoom;
   const fit = Math.min(W / MIN_W, H / MIN_H);
-  const z = fit < 1 ? Math.max(0.7, fit) : Math.min(want, fit);
+  // phones / upright tablets: no zoom, the panels stack and the page scrolls
+  const narrow = W < 900;
+  const z = narrow ? 1 : fit < 1 ? Math.max(0.7, fit) : Math.min(want, fit);
   const ew = W / z;
   const eh = H / z;
   b.style.zoom = String(z);
-  b.style.width = `${ew}px`;
-  b.style.height = `${eh}px`;
+  b.style.width = narrow ? '' : `${ew}px`;
+  b.style.height = narrow ? '' : `${eh}px`;
+  b.classList.toggle('narrow', narrow);
+  document.documentElement.classList.toggle('narrow', narrow);
   b.classList.toggle('bp-1680', ew <= 1680);
   b.classList.toggle('bp-1440', ew <= 1440);
   b.classList.toggle('bp-1200', ew <= 1200);
