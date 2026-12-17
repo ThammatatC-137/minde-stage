@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SCENES, cueAt, cueStageFor } from '../shared/scenes.js';
-import { LOOKS, SCREEN_PROFILES, FLOOR_PICTURES } from './looks.js';
+import { LOOKS, SCREEN_PROFILES, FLOOR_VIEWS } from './looks.js';
 import { Look } from './look.js';
 import { Particles } from './particles.js';
 import { Params } from './tween.js';
@@ -310,7 +310,7 @@ export class Engine {
     }
     this.gems?.setState(state, initial);
     this.state = state;
-    if (!this.vpool && this.profile.images && !this.profile.floorView) this.preloadVideos();
+    if (!this.vpool && this.profile.images) this.preloadVideos();
     this.syncMedia(state);
   }
 
@@ -327,15 +327,15 @@ export class Engine {
       url = `./scenes/${sd.media.file}`;
       isVideo = false;
     }
+    let view = null;
     if (this.profile.floorView) {
-      // the floor never reuses the backdrop's media: it has its own view from above
-      const f = look ? FLOOR_PICTURES[SCENES[state.scene]?.id] : null;
-      const name = Array.isArray(f) ? f[Math.min(state.cue, f.length - 1)] : f;
-      url = name ? `./scenes/floor/${name}.jpg` : null;
-      isVideo = false;
+      // same media as the backdrop, but only where we know how its ground lies
+      const list = look ? FLOOR_VIEWS[SCENES[state.scene]?.id] : null;
+      view = list ? list[Math.min(state.cue, list.length - 1)] : null;
+      if (!view) url = null;
     }
     const loop = state.videoLoop ?? st.loop ?? true;
-    const key = url ? `${state.scene}|${url}|${isVideo ? this.cueStartedAt : ''}` : '';
+    const key = url ? `${state.scene}|${url}|${this.cueStartedAt}` : '';
     const m = this.media;
     if (key !== (m?.key || '')) {
       this.disposeMedia(m);
@@ -345,6 +345,7 @@ export class Engine {
       this.media = rec;
       const swapIn = () => {
         if (rec.dead || this.current !== look) return;
+        look.setFloorView(view);
         look.setMedia(rec.tex);
       };
       if (isVideo) {
@@ -357,6 +358,7 @@ export class Engine {
           const start = () => {
             if (rec.dead || this.current !== look) return;
             r.tex.needsUpdate = true;
+            look.setFloorView(view);
             look.setMedia(r.tex, Math.min(2000, Math.max(600, this.state?.fxFadeMs ?? 800)));
             v.play().catch(() => {});
           };

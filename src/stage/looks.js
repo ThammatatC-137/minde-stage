@@ -242,16 +242,20 @@ export const LOOKS = [
 /**
  * Screen profiles — the same engine renders different outputs.
  *  backdrop: full cinematic look (images, parallax, particles)
- *  floor:    floor projector: a top-down picture of the ground for each scene (public/scenes/floor)
+ *  floor:    floor projector: the backdrop's video seen as ground from above, with drifting haze and dust
  *  holo:     black background + hologram rings/text only (Pepper's-ghost / gauze)
  */
-/** floor picture per scene id, unfolded from that scene's own backdrop so the two join up (public/scenes/floor/<name>.jpg); an array picks by cue */
-export const FLOOR_PICTURES = {
-  s01: 'city',
-  s01b: 'city_new',
-  s02: ['entrance', 'mine', 'mine'],
-  s03sp: ['spider_walk', 'spider_nest', 'spider_nest'],
-  s03sp2: 'spider_giant',
+/**
+ * Floor = the backdrop's own video, its ground unfolded to a view from above (BG_FRAG uFloor), so dust,
+ * smoke and lamp light move exactly as on the wall. Per scene id: vanishing point of the ground in that
+ * picture [x, y from the top], 0..1. A list of points picks by cue; a scene not listed has no floor picture.
+ */
+export const FLOOR_VIEWS = {
+  s01: [[0.5, 0.5]],
+  s01b: [[0.5, 0.5]],
+  s02: [[0.5, 0.52], [0.5, 0.49]],
+  s03sp: [[0.5, 0.5], [0.505, 0.61]],
+  s03sp2: [[0.5, 0.46]],
 };
 
 export const SCREEN_PROFILES = {

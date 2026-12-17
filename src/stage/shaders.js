@@ -47,6 +47,7 @@ precision highp float;
 uniform float uTime, uStyle, uAspect, uHasTex, uOre, uOrePulse, uSeed, uZoom, uFlicker, uMixB;
 uniform sampler2D uTex, uTexB;
 uniform vec2 uTexScale, uPan, uLamp;
+uniform vec3 uFloor; // floor output: xy = vanishing point (y from the top), z = on
 uniform vec3 uColA, uColB, uAccent, uAccent2;
 uniform vec4 uParams; // x veins, y crystals, z central ore cluster, w tunnel speed
 varying vec2 vUv;
@@ -162,6 +163,15 @@ vec3 tunnelLook(vec2 p, float t){
   return col;
 }
 
+// dust motes drifting over the floor: drawn in floor space, so they stay round (the unfolded picture stretches)
+float motes(vec2 p, float scale, float t){
+  vec2 g = p * scale + vec2(sin(t * 0.17) * 1.5 + t * 0.12, -t * 0.22);
+  vec2 id = floor(g);
+  vec2 o = hash22(id);
+  vec2 d = fract(g) - 0.2 - 0.6 * o;
+  return smoothstep(0.09, 0.0, length(d)) * step(0.55, o.x) * (0.5 + 0.5 * sin(t * (1.0 + o.y * 2.0) + o.x * 40.0));
+}
+
 vec3 floorLook(vec2 p, float t){
   float n = fbm(p * 3.0 + uSeed);
   float r = ridge(p * 5.0 + 2.0);
@@ -185,11 +195,23 @@ void main(){
   else col = vec3(0.0);
   if (uHasTex > 0.001){
     vec2 tuv = (uv - 0.5) * uTexScale / uZoom + 0.5 + uPan;
+    float depth = 1.0 - uv.y; // floor: 0 = the edge against the backdrop, 1 = at the audience
+    if (uFloor.z > 0.5) {
+      float k = 1.0 / (1.0 + depth);
+      tuv = vec2(uFloor.x + (uv.x - uFloor.x) * k, 1.0 - (uFloor.y + (1.0 - uFloor.y) * k));
+    }
     vec3 tc = texture2D(uTex, tuv).rgb;
     if (uMixB > 0.001) tc = mix(tc, texture2D(uTexB, tuv).rgb, uMixB); // cue-to-cue crossfade of two videos
     float warm = smoothstep(0.06, 0.3, tc.r - tc.b) * smoothstep(0.3, 0.85, max(tc.r, tc.g));
     tc += tc * warm * uOre * (0.12 + 0.1 * sin(t * 1.7 * uOrePulse));
     tc *= 0.92 + 0.08 * uFlicker;
+    if (uFloor.z > 0.5) {
+      vec2 f = vec2(uv.x * uAspect, uv.y);
+      float haze = fbm(f * 2.2 + vec2(t * 0.06, -t * 0.11)) * 0.65 + fbm(f * 4.5 - vec2(t * 0.13, t * 0.05)) * 0.35;
+      vec3 dust = tc * 1.5 + vec3(0.09, 0.065, 0.04);
+      tc = mix(tc, dust, smoothstep(0.38, 0.72, haze) * 0.6 * smoothstep(0.0, 0.35, depth));
+      tc += vec3(1.0, 0.82, 0.55) * (motes(f, 16.0, t) * 0.35 + motes(f + 7.3, 30.0, t * 1.3) * 0.22);
+    }
     col = mix(col, tc, uHasTex);
   }
   gl_FragColor = vec4(col, 1.0);

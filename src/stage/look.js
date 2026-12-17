@@ -129,6 +129,7 @@ export class Look {
         uTex: { value: null },
         uTexB: { value: blankTex() },
         uMixB: { value: 0 },
+        uFloor: { value: new THREE.Vector3(0.5, 0.5, 0) }, // floor output: vanishing point of the ground, on
         uTexScale: { value: new THREE.Vector2(1, 1) },
         uPan: { value: new THREE.Vector2(0, 0) },
         uLamp: { value: new THREE.Vector2(...d.lamp) },
@@ -171,6 +172,12 @@ export class Look {
     this.updateTexScale();
     this.p.set('tex', 1, 400);
     this.resize();
+  }
+
+  /** floor output only: where the ground of the current picture vanishes (null = show it as it is) */
+  setFloorView(view) {
+    if (view) this.bgMat.uniforms.uFloor.value.set(view[0], view[1], 1);
+    else this.bgMat.uniforms.uFloor.value.z = 0;
   }
 
   buildShafts() {
