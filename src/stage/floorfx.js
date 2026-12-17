@@ -8,6 +8,8 @@ const W = 960;
 const H = 540;
 const STALE_MS = 700;
 const COLLAPSE_MS = 2500;
+const GRAINS = 7000; // loose dust that flees from feet
+const GRAIN_COLOURS = ['#e8d3a8', '#b3946a', '#5c4830'];
 
 const rnd = (i) => {
   const v = Math.sin(i * 91.73) * 43758.5453;
@@ -42,6 +44,17 @@ function dustTexture() {
   return c;
 }
 
+/** grains as flat arrays: home (hx, hy), position, velocity */
+function makeGrains() {
+  const g = { hx: new Float32Array(GRAINS), hy: new Float32Array(GRAINS), x: new Float32Array(GRAINS), y: new Float32Array(GRAINS), vx: new Float32Array(GRAINS), vy: new Float32Array(GRAINS), size: new Float32Array(GRAINS) };
+  for (let i = 0; i < GRAINS; i++) {
+    g.hx[i] = g.x[i] = rnd(i + 0.31) * W;
+    g.hy[i] = g.y[i] = rnd(i + 0.77) * H;
+    g.size[i] = 1.4 + rnd(i + 0.13) ** 3 * 4;
+  }
+  return g;
+}
+
 export class FloorFx {
   constructor(under) {
     this.canvas = layer();
@@ -51,6 +64,7 @@ export class FloorFx {
     this.tex = dustTexture();
     this.dust = layer();
     this.pit = layer();
+    this.grains = makeGrains();
     this.fx = null;
     this.walkers = [];
     this.walkersAt = 0;
@@ -71,6 +85,11 @@ export class FloorFx {
       d.globalCompositeOperation = 'source-over';
       d.clearRect(0, 0, W, H);
       d.drawImage(this.tex, 0, 0);
+      const p = this.grains;
+      p.x.set(p.hx);
+      p.y.set(p.hy);
+      p.vx.fill(0);
+      p.vy.fill(0);
     }
   }
 
@@ -119,9 +138,56 @@ export class FloorFx {
       d.arc(x, y, r, 0, Math.PI * 2);
       d.fill();
     }
-    this.g.globalAlpha = 0.93;
+    this.g.globalAlpha = 0.86;
     this.g.drawImage(this.dust, 0, 0);
     this.g.globalAlpha = 1;
+    this.drawGrains(dt, walkers, r, refill);
+  }
+
+  /** every grain is blown away from the feet, tumbles, and drifts back home over `refill` seconds (0 = stays) */
+  drawGrains(dt, walkers, r, refill) {
+    const p = this.grains;
+    const reach = r * 1.15;
+    const feet = walkers.map((w) => ({ x: w.x * W, y: w.y * H }));
+    const spring = refill > 0 ? 9 / (refill * refill + 1) : 0;
+    const drag = Math.exp(-3.2 * dt);
+    for (let i = 0; i < GRAINS; i++) {
+      let ax = (p.hx[i] - p.x[i]) * spring;
+      let ay = (p.hy[i] - p.y[i]) * spring;
+      for (const f of feet) {
+        const dx = p.x[i] - f.x;
+        const dy = p.y[i] - f.y;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= reach * reach) continue;
+        const d = Math.sqrt(d2) || 1;
+        const push = (1 - d / reach) * 4200;
+        const swirl = (rnd(i) - 0.5) * 1.1; // not a perfect ring: each grain veers its own way
+        ax += ((dx - dy * swirl) / d) * push;
+        ay += ((dy + dx * swirl) / d) * push;
+      }
+      p.vx[i] = (p.vx[i] + ax * dt) * drag;
+      p.vy[i] = (p.vy[i] + ay * dt) * drag;
+      p.x[i] += p.vx[i] * dt;
+      p.y[i] += p.vy[i] * dt;
+    }
+    const g = this.g;
+    g.lineCap = 'round';
+    GRAIN_COLOURS.forEach((colour, c) => {
+      g.strokeStyle = colour;
+      // two thicknesses per colour, so grains batch into few strokes
+      for (const big of [false, true]) {
+        g.lineWidth = big ? 4 : 2;
+        g.beginPath();
+        for (let i = c; i < GRAINS; i += GRAIN_COLOURS.length) {
+          if (p.size[i] > 2.6 !== big) continue;
+          const x = p.x[i];
+          const y = p.y[i];
+          g.moveTo(x, y);
+          g.lineTo(x - p.vx[i] * 0.035 + 0.1, y - p.vy[i] * 0.035); // a short streak while it flies
+        }
+        g.stroke();
+      }
+    });
   }
 
   /** jagged outline of safe spot i, grown by `k` */
