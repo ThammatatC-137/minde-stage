@@ -36,6 +36,8 @@ body {
   display: none;
 }
 .start {
+  max-height: 100%;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -107,8 +109,9 @@ body {
   right: 0;
   top: 0;
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
   padding: calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 0 calc(env(safe-area-inset-left) + 10px);
   pointer-events: none;
 }
@@ -142,4 +145,43 @@ body {
   color: #fff;
   background: #c1121f;
   border-color: #ff6b6b;
+}
+
+/* phone held sideways: compact start screen so the Start button is always reachable */
+@media (orientation: landscape) and (max-height: 560px) {
+  .chip {
+    font-size: 13px;
+    padding: 5px 10px;
+  }
+  .start {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 10px 28px;
+    width: 100%;
+    max-width: 900px;
+    padding: 8px 20px;
+  }
+  .start h1 {
+    grid-column: 1 / -1;
+    font-size: 26px;
+  }
+  .sub {
+    font-size: 17px;
+  }
+  .room input {
+    font-size: 28px;
+    padding: 6px;
+  }
+  .big {
+    grid-column: 1 / -1;
+    justify-self: center;
+    font-size: 24px;
+    padding: 12px 32px;
+    min-width: 50%;
+  }
+  .msg {
+    grid-column: 1 / -1;
+    font-size: 16px;
+  }
 }

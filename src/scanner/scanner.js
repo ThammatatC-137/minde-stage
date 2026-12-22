@@ -192,7 +192,7 @@ function reticle(t) {
 
 function colourBar() {
   const x = W - 86;
-  const y0 = 150;
+  const y0 = 190;
   const y1 = H - 150;
   const g = ctx.createLinearGradient(0, y1, 0, y0);
   for (const [t, c] of STOPS) g.addColorStop(t, `rgb(${c[0]},${c[1]},${c[2]})`);
