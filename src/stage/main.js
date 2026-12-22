@@ -52,8 +52,8 @@ try {
 const overlays = new Overlays({ ...SCREEN_PROFILES[screen], id: screen });
 const selfLayer = screen === 'backdrop' ? new SelfLayer(engine) : null;
 const floorFx = screen === 'floor' ? new FloorFx(canvas) : null;
-// phone link for the Mineral Scan scene: the real backdrop only (a PGM preview must not take the pairing id)
-const scanLayer = screen === 'backdrop' && !preview ? new ScanLayer() : null;
+// Mineral Scan scene: the real backdrop owns the phone link; the PGM preview only shows small frames it sends
+const scanLayer = screen === 'backdrop' ? new ScanLayer({ preview }) : null;
 
 /* ---------------- state sync ---------------- */
 let lastPulse = {};

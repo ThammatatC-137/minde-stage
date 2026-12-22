@@ -10,17 +10,26 @@
  */
 import { ScanReceiver } from '../shared/scanlink.js';
 import { cueStageFor } from '../shared/scenes.js';
+import { scoped } from '../shared/protocol.js';
 
 const BACKUPS = ['./scenes/video/mineral_scan_backup.mp4', './scenes/video/mineral_scan_backup.webm'];
 
+const PV_CHANNEL = scoped('minde-scan-preview');
+const PV_MS = 140; // preview frame interval
+const PV_W = 480;
+
 export class ScanLayer {
-  constructor() {
+  /** preview = the small PGM monitor inside the operator page: it cannot own the pairing, so the real backdrop window sends it small frames */
+  constructor({ preview = false } = {}) {
+    this.preview = preview;
     this.el = document.createElement('div');
     this.el.className = 'scan-layer';
     this.live = this.makeVideo();
     this.backup = this.makeVideo();
     this.backup.loop = true;
     this.el.append(this.live, this.backup);
+    if (preview) this.initPreview();
+    else this.initFeed();
     document.body.insertBefore(this.el, document.getElementById('captions'));
 
     this.room = '';
@@ -39,6 +48,41 @@ export class ScanLayer {
     ['pointerdown', 'keydown', 'touchstart'].forEach((t) => window.addEventListener(t, unlock, true));
   }
 
+  /* ---- PGM preview: small JPEG frames from the real backdrop window (same browser only) ---- */
+  initPreview() {
+    this.pv = document.createElement('img');
+    this.pv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;visibility:hidden';
+    this.el.append(this.pv);
+    this.bc = new BroadcastChannel(PV_CHANNEL);
+    this.pvAt = 0;
+    this.bc.onmessage = (e) => {
+      if (e.data?.t !== 'frame') return;
+      this.pvAt = performance.now();
+      this.pv.src = e.data.img;
+      this.render();
+    };
+    const want = () => this.bc.postMessage({ t: 'want' });
+    want();
+    setInterval(want, 2000);
+    setInterval(() => this.pv.style.visibility !== 'hidden' && performance.now() - this.pvAt > 1500 && this.render(), 500);
+  }
+
+  initFeed() {
+    this.bc = new BroadcastChannel(PV_CHANNEL);
+    this.wantAt = 0;
+    this.bc.onmessage = (e) => e.data?.t === 'want' && (this.wantAt = performance.now());
+    this.cv = document.createElement('canvas');
+    setInterval(() => {
+      if (this.mode !== 'live' || !this.hasStream || performance.now() - this.wantAt > 5000) return;
+      const v = this.live;
+      if (!v.videoWidth) return;
+      this.cv.width = PV_W;
+      this.cv.height = Math.round((PV_W * v.videoHeight) / v.videoWidth);
+      this.cv.getContext('2d').drawImage(v, 0, 0, this.cv.width, this.cv.height);
+      this.bc.postMessage({ t: 'frame', img: this.cv.toDataURL('image/jpeg', 0.6) });
+    }, PV_MS);
+  }
+
   makeVideo() {
     const v = document.createElement('video');
     v.muted = true;
@@ -53,7 +97,7 @@ export class ScanLayer {
     const scan = state.scan || {};
     this.beepOn = scan.beep !== false;
     const room = scan.room || '';
-    if (room !== this.room) this.setRoom(room);
+    if (room !== this.room) this.preview ? (this.room = room) : this.setRoom(room);
     if (this.lastTest === null) this.lastTest = scan.test || 0;
     else if ((scan.test || 0) !== this.lastTest) {
       this.lastTest = scan.test || 0;
@@ -102,6 +146,7 @@ export class ScanLayer {
   render() {
     const showLive = this.mode === 'live' && this.hasStream;
     this.live.style.visibility = showLive ? 'visible' : 'hidden';
+    if (this.pv) this.pv.style.visibility = this.mode === 'live' && performance.now() - this.pvAt < 1500 ? 'visible' : 'hidden';
     const showBackup = this.mode === 'backup';
     this.backup.style.visibility = showBackup ? 'visible' : 'hidden';
     if (showBackup) {
@@ -137,6 +182,7 @@ export class ScanLayer {
 
   /** three short beeps; `force` = operator's test button (works whatever the scene) */
   beep(force = false) {
+    if (this.preview) return; // only the real backdrop window makes sound
     if (!force && (!this.beepOn || this.mode !== 'live')) return;
     this.unlockAudio();
     if (!this.ac) return;
