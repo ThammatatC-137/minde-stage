@@ -21,6 +21,7 @@ export default defineConfig({
         index: resolve(import.meta.dirname, 'index.html'),
         operator: resolve(import.meta.dirname, 'operator.html'),
         stage: resolve(import.meta.dirname, 'stage.html'),
+        scanner: resolve(import.meta.dirname, 'scanner.html'),
       },
     },
   },

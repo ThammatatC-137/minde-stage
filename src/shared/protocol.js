@@ -84,6 +84,7 @@ export function makeInitialState() {
     gems: makeGemState(), // interactive gems settings (shared/gems.js)
     // interactive floor (projector 2): only the operator starts an effect
     floorFx: { mode: 'off', radius: 0.11, refill: 4, spots: [{ x: 0.25, y: 0.65 }, { x: 0.52, y: 0.35 }, { x: 0.76, y: 0.68 }], at: 0, nonce: 0 },
+    scan: { room: '', beep: true, test: 0 }, // Mineral Scan scene: phone pairing room, computer beep on/off, test-beep counter
     videoLoop: null, // null = the cue's own setting; true / false = operator override for the live video
     order: null, // running order: scene indexes (null = natural order)
     loopPrefs: {}, // 'sceneId:cueId' -> the operator's own loop choice for that cue video (kept)

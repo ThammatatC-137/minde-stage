@@ -237,6 +237,24 @@ export const LOOKS = [
     embers: 0,
     dust: 0,
   },
+  // 12 Scene 2.3 Mineral Scan: plain black, the phone's live picture is laid over it (scanlayer.js)
+  {
+    style: 9,
+    colA: '#000000',
+    colB: '#000000',
+    accent: '#39ff6a',
+    accent2: '#39ff6a',
+    params: [0, 0, 0, 0],
+    lamp: [0, 0],
+    fogCol: '#101010',
+    shafts: { color: '#000000', strength: 0, slope: 0, freq: 1 },
+    frame: false,
+    glows: { ore: 0, crystal: 0 },
+    overlays: [],
+    oreUv: null,
+    embers: 0,
+    dust: 0,
+  },
 ];
 
 /**

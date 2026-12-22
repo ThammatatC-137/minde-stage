@@ -11,6 +11,7 @@ import { Engine } from './engine.js';
 import { Overlays } from './overlays.js';
 import { SelfLayer } from './selflayer.js';
 import { FloorFx } from './floorfx.js';
+import { ScanLayer } from './scanlayer.js';
 
 const params = new URLSearchParams(location.search);
 const screen = SCREEN_PROFILES[params.get('screen')] ? params.get('screen') : 'backdrop';
@@ -51,6 +52,8 @@ try {
 const overlays = new Overlays({ ...SCREEN_PROFILES[screen], id: screen });
 const selfLayer = screen === 'backdrop' ? new SelfLayer(engine) : null;
 const floorFx = screen === 'floor' ? new FloorFx(canvas) : null;
+// phone link for the Mineral Scan scene: the real backdrop only (a PGM preview must not take the pairing id)
+const scanLayer = screen === 'backdrop' && !preview ? new ScanLayer() : null;
 
 /* ---------------- state sync ---------------- */
 let lastPulse = {};
@@ -65,6 +68,7 @@ function applyState(state, initial = false) {
   engine.applyState(state, { initial });
   overlays.update(state);
   floorFx?.setState(state);
+  scanLayer?.setState(state);
   // one-shot pulses: fire only if the counter advanced and the pulse is recent
   for (const p of PULSES) {
     const ps = state.pulses?.[p];
@@ -151,10 +155,11 @@ const channel = openChannel(
 );
 renderSync();
 window.__mindeChannel = channel;
+window.mindeScan = scanLayer; // debug handle (DevTools): phone-link status / receiver
 channel.post({ type: 'hello', screen, id: instanceId, preview });
 
 if (!preview) {
-  const beat = () => channel.post({ type: 'hb', screen, id: instanceId, fps: Math.round(engine.fps) });
+  const beat = () => channel.post({ type: 'hb', screen, id: instanceId, fps: Math.round(engine.fps), ...(scanLayer ? { scan: scanLayer.status() } : {}) });
   beat();
   setInterval(beat, HEARTBEAT_MS);
   window.addEventListener('pagehide', () => channel.post({ type: 'bye', screen, id: instanceId }));

@@ -18,6 +18,7 @@ import { Show } from './show.js';
 import { AudioDeck } from './audio.js';
 import { detection } from './detection.js';
 import { SceneSwitcher } from './switcher.js';
+import { ScanPanel } from './scanpanel.js';
 import { FxSound } from './fxsound.js';
 import { FloorConsole } from './floorconsole.js';
 import { TopBar, Monitors, EffectsPanel, TriggerPanel, AudioPanel, EventLog } from './panels.js';
@@ -64,6 +65,7 @@ const channel = openChannel((msg) => {
 function markAlive(msg) {
   if (!outputs.has(msg.screen)) outputs.set(msg.screen, new Map());
   outputs.get(msg.screen).set(msg.id, { t: Date.now(), fps: msg.fps ?? 0 });
+  if (msg.scan) window.mindeScanStatus = { ...msg.scan, t: Date.now() }; // backdrop's phone-link status (scan panel)
 }
 
 show = new Show(channel, lock);
@@ -108,6 +110,7 @@ const effects = new EffectsPanel(document.getElementById('effects'), show, torch
 new ModelsPanel(effects.bodies.models, plan, camera, show);
 new TriggerPanel(document.getElementById('triggers'), show, detection);
 new AudioPanel(document.getElementById('audio'), show, deck);
+new ScanPanel(document.getElementById('scan-mon'), show);
 initBottomTabs();
 // debug / test handles (DevTools): mindeTorch.setMouse({x:.5,y:.5}), mindeCamera.activeIds, mindeCamera.models, mindePlan.config()
 window.mindeTorch = torch;
@@ -120,7 +123,7 @@ window.mindeDeck = deck;
 /* ---------------- bottom area: one thing at a time ---------------- */
 function initBottomTabs() {
   const row = document.querySelector('.bottom-row');
-  const tabs = [['floor-mon', 'พื้น + กล้อง 2'], ['log', 'บันทึกเหตุการณ์']];
+  const tabs = [['floor-mon', 'พื้น + กล้อง 2'], ['scan-mon', 'สแกนแร่ · มือถือ'], ['log', 'บันทึกเหตุการณ์']];
   const buttons = tabs.map(([id, label]) => h('button', { class: 'mini', onclick: () => select(id) }, label));
   const select = (id) => tabs.forEach(([tab], i) => {
     document.getElementById(tab).classList.toggle('tab-on', tab === id);

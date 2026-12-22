@@ -1252,3 +1252,21 @@ body.op.narrow .fx-extra, body.op.narrow .fx-row > div { flex-wrap: wrap; min-wi
 body.op.narrow .tab-body .fx-row { grid-template-columns: 96px minmax(0, 1fr) 42px; }
 body.op.narrow .tab-body[data-tab="fx"] .toggles.two { grid-template-columns: 1fr 1fr; }
 body.op.narrow .panel-body { overflow-x: hidden; }
+
+/* ---- mineral scan panel (phone link) ---- */
+.scan-mon { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.sc-body { display: flex; flex-direction: column; gap: 8px; }
+.sc-top { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.sc-qr { width: 150px; height: 150px; flex: none; background: #fff; padding: 4px; image-rendering: pixelated; border-radius: 4px; }
+.sc-qr:not([src]) { visibility: hidden; }
+.sc-info { flex: 1 1 200px; min-width: 0; }
+.sc-lbl { font-size: 11px; color: var(--muted, #8b93a7); letter-spacing: 0.08em; }
+.sc-code { display: block; font: 700 34px/1.1 var(--mono); letter-spacing: 0.22em; color: #39ff6a; margin: 2px 0 6px; user-select: all; }
+.sc-help { font-size: 11px; line-height: 1.45; color: var(--muted, #8b93a7); }
+.sc-field { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted, #8b93a7); }
+.sc-url { width: 100%; font: 12px var(--mono); padding: 5px 7px; background: #0b0e14; color: inherit; border: 1px solid #2a3142; border-radius: 4px; }
+.sc-status { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12px; }
+.sc-status li { padding: 3px 8px; border-left: 3px solid #4a5268; background: #0e121a; }
+.sc-status li.ok { border-color: #39ff6a; }
+.sc-status li.bad { border-color: #ff8a3c; }
+.sc-copied { color: #39ff6a; }

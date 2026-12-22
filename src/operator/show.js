@@ -15,7 +15,7 @@ const DIG_STEP = 4;
  *   'log'     { kind, text }                   something worth logging
  */
 // every action that changes what the audience sees: refused while this page is on standby
-const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam', 'setVideoLoop', 'addScene', 'moveScene', 'removeScene', 'restoreScene', 'setCover', 'moveSceneTo', 'setLabel', 'setFloor'];
+const GUARDED = ['fire', 'switchScene', 'fireCue', 'stepCue', 'resetShow', 'setFx', 'resetSceneFx', 'toggleBlackout', 'pulse', 'dig', 'undig', 'vote', 'resetVote', 'setCaptions', 'setTorchTest', 'setGems', 'gemReset', 'gemDrop', 'setPerf', 'setSelfCam', 'setVideoLoop', 'addScene', 'moveScene', 'removeScene', 'restoreScene', 'setCover', 'moveSceneTo', 'setLabel', 'setFloor', 'setScan'];
 
 export class Show extends EventTarget {
   constructor(channel, lock = null) {
@@ -299,6 +299,18 @@ export class Show extends EventTarget {
     this.state.floorFx = next;
     this.commit('floor');
     if (reset || patch.mode) this.log('sys', `พื้นโต้ตอบ → ${next.mode === 'dust' ? 'ฝุ่นเปิดทาง' : next.mode === 'collapse' ? 'พื้นถล่ม' : 'ปกติ'}`);
+  }
+
+  /* ------------------------------ mineral scan (phone link) ------------------------------ */
+
+  /** pairing room / beep switch / test beep for the Mineral Scan scene (never changes scene, cue or sound by itself) */
+  setScan(patch) {
+    const prev = { room: '', beep: true, test: 0, ...(this.state.scan || {}) };
+    this.state.scan = { ...prev, ...patch };
+    this.commit('scan', { immediateSave: true });
+    if ('room' in patch && patch.room !== prev.room) this.log('sys', `สแกนแร่ · รหัสห้องใหม่ ${patch.room || '(ไม่มี)'}`);
+    else if ('beep' in patch) this.log('sys', `สแกนแร่ · เสียงบี๊ป ${patch.beep ? 'ON' : 'OFF'}`);
+    else if ('test' in patch) this.log('sys', 'สแกนแร่ · ทดสอบเสียงบี๊ป');
   }
 
   /* ------------------------------ video loop / scene list ------------------------------ */

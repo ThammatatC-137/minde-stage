@@ -617,6 +617,45 @@ export const SCENES = [
       },
     ],
   },
+  {
+    id: 's_scan',
+    after: 10, // sits right after the Giant Spider scene (2.2) in the default running order
+    models: [],
+    hands: 1,
+    num: '2.3',
+    th: 'สแกนแร่',
+    en: 'Mineral Scan',
+    mood: 'discovery',
+    moodTh: 'ค้นพบ',
+    color: '#39ff6a',
+    image: null, // picture comes from the performer's phone (src/stage/scanlayer.js), black until it connects
+    cover: 'video/mineral_scan_poster.jpg',
+    detection: 'none',
+    fx: { dimmer: 100, intensity: 60, fadeTime: 1, crack: 0, tremor: 0, thermal: false, oreGlow: 0, fog: 0 },
+    audio: [],
+    cues: [
+      {
+        id: 'MS1',
+        th: 'ภาพสดจากมือถือ',
+        en: 'Live phone scan',
+        note: 'จอฉากหลังแสดงภาพสแกนจากมือถือเต็มจอ · จอดำจนกว่ามือถือจะเชื่อมต่อ · เจอแร่ = บี๊ปจากคอมพิวเตอร์ · ตั้งค่า QR/รหัสห้องที่แท็บ "สแกนแร่ · มือถือ"',
+        fxFade: 0.8,
+        fx: {},
+        stage: { drift: 0, scan: 'live' },
+        audio: [],
+      },
+      {
+        id: 'MS2',
+        th: 'วิดีโอสำรอง (อัดไว้)',
+        en: 'Recorded backup',
+        note: 'ใช้เมื่อภาพสดมีปัญหา · เล่นไฟล์ scenes/video/mineral_scan_backup.mp4 วนซ้ำ · กลับไปคิว MS1 เมื่อมือถือต่อได้อีกครั้ง',
+        fxFade: 0.8,
+        fx: {},
+        stage: { drift: 0, scan: 'backup' },
+        audio: [],
+      },
+    ],
+  },
 ];
 
 /** Flattened cue list helpers */

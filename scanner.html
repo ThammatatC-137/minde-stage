@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>MIN(D)E — IR Mineral Scanner</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body class="scanner">
+    <main id="app">
+      <canvas id="view" width="1280" height="720" hidden></canvas>
+
+      <section id="start" class="start">
+        <h1>IR MINERAL SCANNER</h1>
+        <p class="sub">Point the rear camera at the rock.<br />Hold the phone sideways (landscape).</p>
+        <label class="room">
+          ROOM CODE
+          <input id="room" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="6" placeholder="------" />
+        </label>
+        <button id="go" class="big" type="button">Start scanner</button>
+        <p id="msg" class="msg" role="status"></p>
+      </section>
+
+      <div id="hud" class="hud" hidden>
+        <div id="link" class="chip">LINK: --</div>
+        <div class="row">
+          <button id="rec" class="chip btn" type="button">REC CLIP</button>
+          <button id="reset" class="chip btn" type="button">RESET</button>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="./src/scanner/scanner.js"></script>
+  </body>
+</html>
