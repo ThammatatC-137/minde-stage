@@ -658,6 +658,62 @@ export const SCENES = [
   },
 ];
 
+/**
+ * HER MIND, MY MINE (new show) — one scene per group of storyboard cuts (C1…C10). Each cue is one video made from
+ * the set-design pictures (docs/new-show-src/make_videos.py): "plain" = the real set, "Kate world" = the surreal set.
+ * Videos that push in on an object play once and hold their last frame (loop can be switched on under the cue buttons).
+ */
+const HMM_RED = '#b3121f';
+const HMM_BASE = SCENES.length; // index the first new scene gets
+let hmmN = 0;
+const hmmCue = (id, th, en, note, video, loop = false) => ({ id, th, en, note, fxFade: 1.5, fx: {}, stage: { drift: 0, video: `video/${video}`, loop }, audio: [] });
+const hmmScene = (id, num, th, en, mood, moodTh, color, cover, cues) => ({
+  id,
+  show: 'hmm',
+  after: HMM_BASE - 1 + hmmN++, // chained: each new scene sits right after the one before it
+  models: [],
+  hands: 1,
+  num,
+  th,
+  en,
+  mood,
+  moodTh,
+  color,
+  image: null,
+  cover: `video/${cover}`,
+  detection: 'none',
+  fx: { dimmer: 100, intensity: 60, fadeTime: 2, crack: 0, tremor: 0, thermal: false, oreGlow: 0, fog: 0 },
+  audio: [],
+  cues,
+});
+SCENES.push(
+  hmmScene('h01', 'C1', 'ฉากจริง · Kate ตาบอด', 'Reality · Blind Kate', 'present', 'ปัจจุบัน', '#8a93a6', 'h_cover_plain.jpg', [
+    hmmCue('C1', 'Kate ถือลูกทรงกลม', 'Kate holds the sphere', 'ฉากจริง: Kate ตาบอดไปแล้วเพราะ overload แต่ยังถูกใช้งานอยู่ · ภาพนิ่งหายใจเบา ๆ วนซ้ำ', 'h_plain_loop', true),
+  ]),
+  hmmScene('h02', 'C2', 'ย้อนเวลา · Black บังคับ', 'Flashback · Black forces', 'oppression', 'กดขี่', '#c9a45c', 'h_cover_flash.jpg', [
+    hmmCue('C2', 'Black บังคับให้ Kate ทำภาพ', 'Black demands the image', 'ย้อนเวลาตอน Kate ยังไม่ตาบอด · สีโทนภาพเก่า แสดงการกดขี่ของนายจ้าง · วนซ้ำ', 'h_flashback_loop', true),
+  ]),
+  hmmScene('h03', 'C3–5', 'โลกของ Kate 1', 'Kate World 1', 'surreal', 'เหนือจริง', HMM_RED, 'h_cover_k1.jpg', [
+    hmmCue('K1', 'หุ่นลองเสื้อ', 'Mannequin', 'Kate สร้างงานกับหุ่นลองเสื้อ · ภาพเซตค่อย ๆ กลายเป็นโลกเหนือจริง แล้วซูมเข้าหุ่น (ชุดของแม่ = ความรุนแรงในครอบครัว · ตีความเป็นสัญลักษณ์)', 'h_k1_mannequin'),
+    hmmCue('K2', 'นาฬิกา', 'Clock', 'Kate สร้างงานกับนาฬิกา · ซูมเข้านาฬิกา = เวลาชีวิตที่ถูกช่วงชิง', 'h_k1_clock'),
+    hmmCue('K3', 'โคมไฟ', 'Lamp', 'Kate สร้างงานกับโคมไฟ · ซูมเข้าโคมไฟ', 'h_k1_lamp'),
+  ]),
+  hmmScene('h04', 'C6', 'ส่งงาน · ยังไม่พอ', 'Delivered · not enough', 'oppression', 'กดขี่', '#8a93a6', 'h_cover_plain.jpg', [
+    hmmCue('C6', 'Black ยังไม่พอใจ', 'Black wants more', 'กลับสู่ฉากจริง: Kate ส่งงานแล้ว Black ยังไม่พอ บังคับให้ทำต่อ · วนซ้ำ', 'h_plain_loop', true),
+  ]),
+  hmmScene('h05', 'C7–8', 'โลกของ Kate 2', 'Kate World 2', 'surreal', 'เหนือจริง', '#7a4bd0', 'h_cover_k2.jpg', [
+    hmmCue('K4', 'กรอบภาพ', 'Picture frame', 'Kate สร้างงานกับกรอบภาพ · โลกสีสันจัดขึ้น ซูมเข้ากรอบ', 'h_k2_frame'),
+    hmmCue('K5', 'เก้าอี้', 'Chair', 'Kate สร้างงานกับเก้าอี้ · โลกมืดและแดงขึ้น ซูมเข้าเก้าอี้ (มือที่ยื่นออกมา = การคุกคาม · ตีความเป็นสัญลักษณ์)', 'h_k3_chair'),
+  ]),
+  hmmScene('h06', 'C9', 'Overload · ดึงภาพจากหัว', 'Overload · extraction', 'crisis', 'วิกฤต', '#d93a4a', 'h_cover_over.jpg', [
+    hmmCue('O1', 'โลกเต็มรูปแบบ', 'Full surreal world', 'Kate overload ตาบอด · Black ใช้เทคโนโลยีดึงภาพในหัวมาใช้ต่อ · เซตเต็มไปด้วยภาพเหนือจริง วนซ้ำ', 'h_overload_loop', true),
+    hmmCue('O2', 'ดวงตาบนพื้น', 'The eye', 'ซูมเข้าดวงตาใหญ่บนพื้น = ถูกจับตามอง · เล่นครั้งเดียวแล้วค้าง', 'h_overload_eye'),
+  ]),
+  hmmScene('h07', 'C10', 'กลับฉากแรก · จบ', 'Back to the start · end', 'present', 'ปัจจุบัน', '#8a93a6', 'h_cover_plain.jpg', [
+    hmmCue('C10', 'Kate ยังถูกใช้งานอยู่', 'Kate is still used', 'จบที่ฉากจริง: Kate ปัจจุบันที่โดนใช้งานอยู่ · วนซ้ำ', 'h_plain_loop', true),
+  ]),
+);
+
 /** Flattened cue list helpers */
 export function cueAt(sceneIndex, cueIndex) {
   const s = SCENES[sceneIndex];

@@ -81,8 +81,10 @@ export function sceneOrder(state) {
     const seen = new Set();
     return state.order.filter((i) => ok(i) && !seen.has(i) && seen.add(i));
   }
-  // natural order; a scene with `after: n` is placed right after scene n
-  const all = SCENES.map((_, i) => i).filter(ok);
+  // natural order; a scene with `after: n` is placed right after scene n.
+  // The old MIN(D)E mine scenes are archived (not in the running order, restorable from the hidden list):
+  // only the "Her Mind, My Mine" scenes (show: 'hmm') and scenes the operator added start in the list.
+  const all = SCENES.map((_, i) => i).filter((i) => ok(i) && (SCENES[i].custom || SCENES[i].show === 'hmm'));
   const out = all.filter((i) => SCENES[i].after === undefined);
   all.filter((i) => SCENES[i].after !== undefined).forEach((i) => {
     const at = out.indexOf(SCENES[i].after);

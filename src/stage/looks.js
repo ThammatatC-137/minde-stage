@@ -257,6 +257,9 @@ export const LOOKS = [
   },
 ];
 
+// 13–19 "Her Mind, My Mine" scenes (h01…h07): plain black, the cue video is the picture
+for (let i = 0; i < 7; i++) LOOKS.push({ ...LOOKS[LOOKS.length - 1], accent: '#b3121f', accent2: '#b3121f' });
+
 /**
  * Screen profiles — the same engine renders different outputs.
  *  backdrop: full cinematic look (images, parallax, particles)
