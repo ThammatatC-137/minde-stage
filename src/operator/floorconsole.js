@@ -12,6 +12,7 @@ export const FLOOR_MODES = [
   { id: 'off', th: 'ปกติ' },
   { id: 'dust', th: 'ฝุ่นเปิดทาง' },
   { id: 'collapse', th: 'พื้นถล่ม' },
+  { id: 'hands', th: 'มือจากเงา' },
 ];
 const CORNERS = ['ซ้ายบน (ชิดฉาก)', 'ขวาบน (ชิดฉาก)', 'ขวาล่าง (ฝั่งคนดู)', 'ซ้ายล่าง (ฝั่งคนดู)'];
 const DEFAULT_QUAD = [

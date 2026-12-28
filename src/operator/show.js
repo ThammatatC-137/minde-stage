@@ -298,7 +298,7 @@ export class Show extends EventTarget {
     if (patch.mode === 'dust') next.nonce = prev.nonce + 1;
     this.state.floorFx = next;
     this.commit('floor');
-    if (reset || patch.mode) this.log('sys', `พื้นโต้ตอบ → ${next.mode === 'dust' ? 'ฝุ่นเปิดทาง' : next.mode === 'collapse' ? 'พื้นถล่ม' : 'ปกติ'}`);
+    if (reset || patch.mode) this.log('sys', `พื้นโต้ตอบ → ${next.mode === 'dust' ? 'ฝุ่นเปิดทาง' : next.mode === 'collapse' ? 'พื้นถล่ม' : next.mode === 'hands' ? 'มือจากเงา' : 'ปกติ'}`);
   }
 
   /* ------------------------------ mineral scan (phone link) ------------------------------ */

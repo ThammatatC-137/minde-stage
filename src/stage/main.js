@@ -52,6 +52,7 @@ try {
 const overlays = new Overlays({ ...SCREEN_PROFILES[screen], id: screen });
 const selfLayer = screen === 'backdrop' ? new SelfLayer(engine) : null;
 const floorFx = screen === 'floor' ? new FloorFx(canvas) : null;
+window.mindeFloorFx = floorFx; // debug handle
 // Mineral Scan scene: the real backdrop owns the phone link; the PGM preview only shows small frames it sends
 const scanLayer = screen === 'backdrop' ? new ScanLayer({ preview }) : null;
 

@@ -79,6 +79,17 @@ function makeGrains() {
   return g;
 }
 
+/** 16 shadow arms: anchored round the border of the floor, a third of them clustered at the chair (spot 0) */
+const ARMS = 16;
+function makeArms() {
+  const arms = [];
+  for (let i = 0; i < ARMS; i++) {
+    const a = (i / ARMS) * Math.PI * 2 + rnd(i) * 0.3;
+    arms.push({ a, ext: 0.05, grab: 0, ph: rnd(i + 40) * 6.28, len: 0.34 + rnd(i + 9) * 0.16, chair: i % 3 === 0 });
+  }
+  return arms;
+}
+
 export class FloorFx {
   constructor(under) {
     this.src = under; // the scene itself
@@ -97,6 +108,9 @@ export class FloorFx {
     this.walkersAt = 0;
     this.refillAcc = 0;
     this.blackout = false;
+    this.arms = makeArms();
+    this.track = []; // per walker: last position, speed, how long still
+    this.rings = [];
     this.last = performance.now();
     this.loop = this.loop.bind(this);
     requestAnimationFrame(this.loop);
@@ -132,6 +146,7 @@ export class FloorFx {
       const walkers = now - this.walkersAt < STALE_MS ? this.walkers : [];
       if (fx.mode === 'dust') this.drawDust(dt, walkers);
       else if (fx.mode === 'collapse') this.drawCollapse(walkers);
+      else if (fx.mode === 'hands') this.drawHands(dt, walkers, now);
     }
     requestAnimationFrame(this.loop);
   }
@@ -218,6 +233,125 @@ export class FloorFx {
         g.stroke();
       }
     });
+  }
+
+  /**
+   * "Hands from the shadow" (chair scene, symbolic): dark arms creep in from the edges and from the chair
+   * towards whoever walks on the floor. Stand still and they close in and grab (red ring); move quickly and they
+   * flinch back. Nobody is ever drawn being hurt: it is only the threat of being reached for.
+   */
+  drawHands(dt, walkers, now) {
+    const g = this.g;
+    // follow each walker's speed and how long they have stood still
+    this.track = walkers.map((w, i) => {
+      const t = this.track[i] || { x: w.x, y: w.y, v: 0, still: 0 };
+      const v = Math.hypot((w.x - t.x) * W, (w.y - t.y) * H) / Math.max(dt, 0.001) / W; // screens per second
+      t.v = t.v * 0.8 + v * 0.2;
+      t.still = t.v < 0.06 ? t.still + dt : 0;
+      t.x = w.x;
+      t.y = w.y;
+      return t;
+    });
+    const chair = this.fx.spots?.[0] || { x: 0.2, y: 0.6 };
+    // dim the corners: the shadows are where the hands come from
+    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.95);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(1, 'rgba(8,0,2,0.6)');
+    g.fillStyle = vg;
+    g.fillRect(0, 0, W, H);
+    for (const arm of this.arms) {
+      const ax = arm.chair ? chair.x * W : W / 2 + Math.cos(arm.a) * W * 0.62;
+      const ay = arm.chair ? chair.y * H : H / 2 + Math.sin(arm.a) * H * 0.62;
+      // the nearest walker is the target
+      let target = null;
+      let best = 1e9;
+      walkers.forEach((w, i) => {
+        const d = Math.hypot(w.x * W - ax, w.y * H - ay);
+        if (d < best) { best = d; target = { x: w.x * W, y: w.y * H, t: this.track[i] }; }
+      });
+      let want = 0.06 + 0.04 * Math.sin(now / 1400 + arm.ph); // idle: breathing in the dark
+      let grab = 0;
+      if (target) {
+        const reach = Math.min(1, best / (arm.len * W));
+        want = Math.max(want, Math.min(1, best / (arm.len * W)) >= 1 ? 0.42 : 0.18 + (1 - reach) * 0.8);
+        if (target.t.v > 0.35) want = 0.04; // moving fast: they flinch
+        if (target.t.still > 1.2 && best < arm.len * W * 1.6) { want = Math.min(1, best / (arm.len * W) + 0.06); grab = 1; }
+      }
+      const k = want > arm.ext ? 1.3 : 3.2; // slow to reach, quick to pull back
+      arm.ext += (want - arm.ext) * Math.min(1, dt * k);
+      arm.grab += (grab - arm.grab) * Math.min(1, dt * 3);
+      const dirx = target ? target.x - ax : W / 2 - ax;
+      const diry = target ? target.y - ay : H / 2 - ay;
+      const dist = Math.hypot(dirx, diry) || 1;
+      const gap = W * (0.09 - 0.07 * arm.grab); // they stop short of the walker until they grab
+      const reachPx = Math.max(0, Math.min(dist - gap, arm.len * W * 1.6)) * arm.ext * (target ? 1 : 0.4);
+      const ux = dirx / dist;
+      const uy = diry / dist;
+      const wob = Math.sin(now / 600 + arm.ph) * 70 * (1 - arm.grab * 0.8);
+      const tx = ax + ux * reachPx;
+      const ty = ay + uy * reachPx;
+      const cx = ax + ux * reachPx * 0.5 - uy * wob;
+      const cy = ay + uy * reachPx * 0.5 + ux * wob;
+      // the arm tapers from the shoulder to the wrist: short segments along the curve, each a little thinner
+      const wd = 34 * (0.55 + arm.ext * 0.6);
+      g.lineCap = 'round';
+      const STEPS = 16;
+      for (const halo of [true, false]) { // red rim first for the whole arm, then the dark arm over it (no seams)
+        let px = ax;
+        let py = ay;
+        for (let k = 1; k <= STEPS; k++) {
+          const u = k / STEPS;
+          const qx = (1 - u) * (1 - u) * ax + 2 * (1 - u) * u * cx + u * u * tx;
+          const qy = (1 - u) * (1 - u) * ay + 2 * (1 - u) * u * cy + u * u * ty;
+          const w = wd * (1 - u * 0.68);
+          g.strokeStyle = halo ? 'rgba(130,12,26,0.55)' : '#060103';
+          g.lineWidth = halo ? w * 1.35 : w;
+          g.beginPath(); g.moveTo(px, py); g.lineTo(qx, qy); g.stroke();
+          px = qx;
+          py = qy;
+        }
+      }
+      if (arm.ext > 0.1) {
+        const ang = Math.atan2(ty - cy, tx - cx);
+        const open = (1 - arm.grab) * 0.95 + 0.1; // spread; closes when it grabs
+        const hw = wd * 0.32;
+        g.fillStyle = '#060103';
+        g.beginPath();
+        g.ellipse(tx, ty, hw * 1.7, hw * 1.35, ang, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = '#060103';
+        g.lineCap = 'round';
+        for (let f = -2; f <= 2; f++) {
+          const base = ang + f * open * 0.36 + Math.sin(now / 280 + f * 1.7 + arm.ph) * 0.07;
+          const fl = hw * (f === 0 ? 5 : 4.2) * (0.75 + open * 0.35);
+          const jx = tx + Math.cos(base) * hw * 1.2;
+          const jy = ty + Math.sin(base) * hw * 1.2;
+          const bend = base + (1 - open) * 1.1 * Math.sign(f || 1); // knuckle curls in as the hand closes
+          g.lineWidth = hw * 0.75;
+          g.beginPath();
+          g.moveTo(jx, jy);
+          const mx = jx + Math.cos(base) * fl * 0.55;
+          const my = jy + Math.sin(base) * fl * 0.55;
+          g.lineTo(mx, my);
+          g.lineTo(mx + Math.cos(bend) * fl * 0.5, my + Math.sin(bend) * fl * 0.5);
+          g.stroke();
+        }
+      }
+    }
+    // a grab sends a red ring out from the walker (once per stand-still)
+    this.track.forEach((t, i) => {
+      if (t.still > 2.2 && !t.rang) { t.rang = true; this.rings.push({ x: t.x * W, y: t.y * H, at: now }); }
+      if (t.still < 0.5) t.rang = false;
+    });
+    this.rings = this.rings.filter((r) => now - r.at < 1800);
+    for (const r of this.rings) {
+      const q = (now - r.at) / 1800;
+      g.strokeStyle = `rgba(200,20,36,${0.85 * (1 - q)})`;
+      g.lineWidth = 8 * (1 - q) + 2;
+      g.beginPath();
+      g.arc(r.x, r.y, 30 + q * W * 0.16, 0, Math.PI * 2);
+      g.stroke();
+    }
   }
 
   /** jagged outline of safe spot i, grown by `k` */

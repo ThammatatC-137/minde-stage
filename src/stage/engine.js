@@ -328,6 +328,7 @@ export class Engine {
       isVideo = false;
     }
     let view = null;
+    if (this.profile.floorView && st.floor && look) url = /\.\w{2,4}$/.test(st.floor) ? `./scenes/${st.floor}` : `./scenes/${st.floor}.mp4`; // this cue has its own picture for the floor
     if (this.profile.floorView) {
       // same media as the backdrop, but only where we know how its ground lies
       const list = look ? FLOOR_VIEWS[SCENES[state.scene]?.id] : null;

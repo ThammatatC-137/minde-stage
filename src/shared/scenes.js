@@ -666,7 +666,7 @@ export const SCENES = [
 const HMM_RED = '#b3121f';
 const HMM_BASE = SCENES.length; // index the first new scene gets
 let hmmN = 0;
-const hmmCue = (id, th, en, note, video, loop = false) => ({ id, th, en, note, fxFade: 1.5, fx: {}, stage: { drift: 0, video: `video/${video}`, loop }, audio: [] });
+const hmmCue = (id, th, en, note, video, loop = false, floor = null) => ({ id, th, en, note, fxFade: 1.5, fx: {}, stage: { drift: 0, video: `video/${video}`, loop, ...(floor ? { floor: `video/${floor}` } : {}) }, audio: [] });
 const hmmScene = (id, num, th, en, mood, moodTh, color, cover, cues) => ({
   id,
   show: 'hmm',
@@ -711,6 +711,11 @@ SCENES.push(
   ]),
   hmmScene('h07', 'C10', 'กลับฉากแรก · จบ', 'Back to the start · end', 'present', 'ปัจจุบัน', '#8a93a6', 'h_cover_plain.jpg', [
     hmmCue('C10', 'Kate ยังถูกใช้งานอยู่', 'Kate is still used', 'จบที่ฉากจริง: Kate ปัจจุบันที่โดนใช้งานอยู่ · วนซ้ำ', 'h_plain_loop', true),
+  ]),
+  // SCENE ของเก้าอี้ — Real world: เก้าอี้ = อำนาจที่ล่วงละเมิดพื้นที่ปลอดภัย · Kate world: มือยื่นออกมาจากเก้าอี้ (ตีความเป็นสัญลักษณ์ ไม่แสดงความรุนแรงตรง ๆ)
+  hmmScene('h08', 'K-เก้าอี้', 'เก้าอี้ · มือที่ยื่นมา', 'The chair · reaching hands', 'dread', 'หวาดระแวง', '#b3121f', 'h_cover_chair.jpg', [
+    hmmCue('CH1', 'Kate นั่งเก้าอี้', 'Kate in the chair', 'ภาพเซตเก้าอี้โทนแดงเลือด (ภาพหลัง) + พื้นไม้เปื้อนแดงที่ฉายลงพื้น · วนซ้ำ · พื้นปกติ รอนักแสดงเข้า', 'h_chair_back_loop', true, 'h_chair_floor_loop'),
+    hmmCue('CH2', 'มือยื่นเข้ามา', 'Hands reach', 'เปิดพื้นโหมด "มือจากเงา" (ปุ่มในแท็บจอพื้น): มือเงายื่นมาหาตัวนักแสดงที่เดินบนพื้น · ยืนนิ่ง = มือเข้าใกล้และจับ · ขยับเร็ว = มือหดหนี', 'h_chair_back_loop', true, 'h_chair_floor_loop'),
   ]),
 );
 
