@@ -332,7 +332,8 @@ export class Engine {
       // same media as the backdrop, but only where we know how its ground lies
       const list = look ? FLOOR_VIEWS[SCENES[state.scene]?.id] : null;
       view = list ? list[Math.min(state.cue, list.length - 1)] : null;
-      if (!view) url = null;
+      // Her Mind, My Mine: the picture is made for the floor, so it goes down flat (no unfolding)
+      if (!view && sd?.show !== 'hmm') url = null;
     }
     const loop = state.videoLoop ?? st.loop ?? true;
     const key = url ? `${state.scene}|${url}|${this.cueStartedAt}` : '';

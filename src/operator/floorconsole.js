@@ -112,6 +112,8 @@ export class FloorConsole {
     this.sim = h('input', { type: 'checkbox', class: 'switch' }); // off: hovering the page must not move the real floor
     this.editBtn = h('button', { class: 'mini', onclick: () => ((this.editing = !this.editing), this.render()) }, 'วางจุดยืน');
     this.radius = h('input', { type: 'range', min: '0.05', max: '0.22', step: '0.005', oninput: (e) => this.show.setFloor({ radius: +e.target.value }) });
+    this.winW = h('input', { type: 'range', min: '0.2', max: '1', step: '0.01', oninput: (e) => this.show.setFloor({ winW: +e.target.value }) });
+    this.winH = h('input', { type: 'range', min: '0.2', max: '1', step: '0.01', oninput: (e) => this.show.setFloor({ winH: +e.target.value }) });
     this.refill = h('input', { type: 'range', min: '0', max: '12', step: '0.5', oninput: (e) => this.show.setFloor({ refill: +e.target.value }) });
     const pos = (e) => {
       const r = this.pad.getBoundingClientRect();
@@ -149,6 +151,8 @@ export class FloorConsole {
         'div',
         {},
         h('div', { class: 'fc-row' }, this.editBtn, h('button', { class: 'mini', onclick: () => this.show.setFloor({ spots: [] }) }, 'ลบจุดยืน'), toggle(this.sim, 'ลองด้วยเมาส์')),
+        slider('กว้างมุมบน (ฉายพื้น)', this.winW),
+        slider('สูงมุมบน (ฉายพื้น)', this.winH),
         slider('วงรอบตัว', this.radius),
         slider('ฝุ่นปิดกลับ (วิ)', this.refill),
       ),
@@ -349,6 +353,8 @@ export class FloorConsole {
     this.modeButtons.forEach(({ b, id }) => b.classList.toggle('on', fx.mode === id));
     this.editBtn.classList.toggle('on', this.editing);
     this.rotBtn.textContent = `⤾ หมุนภาพพื้น ${(fx.rot || 0) * 90}°`;
+    if (document.activeElement !== this.winW) this.winW.value = fx.winW ?? 0.5;
+    if (document.activeElement !== this.winH) this.winH.value = fx.winH ?? 0.5;
     if (document.activeElement !== this.radius) this.radius.value = fx.radius;
     if (document.activeElement !== this.refill) this.refill.value = fx.refill;
     this.camBtn.textContent = this.stream ? '■ ปิดกล้อง 2' : '▶ เปิดกล้อง 2';

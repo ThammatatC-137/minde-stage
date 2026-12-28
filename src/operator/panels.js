@@ -208,6 +208,10 @@ export class TopBar {
   buildOutputs(root) {
     this.pills = {};
     for (const s of SCREENS) {
+      if (s.id !== 'floor') { // the show is floor-only now: no backdrop / holo pills
+        this.pills[s.id] = { pill: h('div'), state: h('small') };
+        continue;
+      }
       const dot = h('i', { class: 'dot' });
       const state = h('small', {}, 'not open');
       const pill = h('div', { class: 'out-pill' }, dot, h('span', { class: 'out-name' }, h('b', {}, s.en), state));
@@ -270,7 +274,7 @@ export class Monitors {
     this.torch = torch;
     this.iframe = document.getElementById('program-frame');
     // the preview follows ONLY this operator tab (op id filter, same-browser channel, no relay)
-    this.iframe.src = `./stage.html?screen=backdrop&preview=1&op=${encodeURIComponent(show.lock?.id || '')}${SCOPE_QUERY}`;
+    this.iframe.src = `./stage.html?screen=floor&preview=1&op=${encodeURIComponent(show.lock?.id || '')}${SCOPE_QUERY}`;
     this.progLabel = document.getElementById('program-label');
     this.progBadge = document.getElementById('program-badge');
     this.info = document.getElementById('info-pane');

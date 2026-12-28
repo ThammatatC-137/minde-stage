@@ -68,6 +68,12 @@ function applyState(state, initial = false) {
   engine.applyState(state, { initial });
   overlays.update(state);
   floorFx?.setState(state);
+  if (screen === 'floor') {
+    // the floor projector only covers the top-left corner of this window: shrink the picture into it, rest stays black
+    const fw = Math.min(1, Math.max(0.1, state.floorFx?.winW ?? 0.5));
+    const fh = Math.min(1, Math.max(0.1, state.floorFx?.winH ?? 0.5));
+    for (const el of [canvas, floorFx?.canvas]) if (el) Object.assign(el.style, { transformOrigin: '0 0', transform: `scale(${fw}, ${fh})` });
+  }
   scanLayer?.setState(state);
   // one-shot pulses: fire only if the counter advanced and the pulse is recent
   for (const p of PULSES) {
