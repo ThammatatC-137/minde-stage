@@ -72,6 +72,19 @@ export const MODELS = [
     speed: 1,
   },
   {
+    id: 'overhead',
+    short: 'คนมุมบน',
+    color: '#7fe3a0',
+    kind: 'overhead',
+    virtual: true, // runs in the floor console (motion / person finder on the main camera), no model file to load
+    th: 'ตามคนจากมุมบน (ฉายลงพื้น)',
+    en: 'Overhead people tracking',
+    detects: 'คนบนพื้น 2–3 คน จากกล้องที่แขวนมองลง (จับการเคลื่อนไหว) · เลือกตามใครได้',
+    drives: 'เอฟเฟกต์พื้น (รอยเลือดตามเดิน / มือจากเงา / ฝุ่น)',
+    hint: 'เปิดตัวนี้ = เริ่มติดตามคนบนพื้น · วิธีจับ/ตามใคร/จำพื้นว่าง อยู่ด้านบนของแท็บนี้',
+    speed: 1,
+  },
+  {
     id: 'pose_full',
     retired: true, // duplicate of another backdrop model: removed from the pickers (floor camera uses its own detector)
     short: 'ไฟฉายตัว+',
@@ -153,7 +166,7 @@ export const MODELS = [
 export const MODEL_BY_ID = Object.fromEntries(MODELS.map((m) => [m.id, m]));
 export const modelInfo = (id) => MODEL_BY_ID[id] || MODEL_BY_ID.off;
 /** models that produce torch points (everything except the silhouette segmenter) */
-export const isPointModel = (id) => !!MODEL_BY_ID[id]?.kind && MODEL_BY_ID[id].kind !== 'segment' && MODEL_BY_ID[id].kind !== 'gemhand';
+export const isPointModel = (id) => !!MODEL_BY_ID[id]?.kind && MODEL_BY_ID[id].kind !== 'overhead' && MODEL_BY_ID[id].kind !== 'segment' && MODEL_BY_ID[id].kind !== 'gemhand';
 /** models that follow HANDS: the scene's hand count applies (1 = HandLock follows one hand) */
 export const isHandModel = (id) => id === 'hand' || id === 'gesture';
 /** selectable models (no 'off' — an empty list means off) */

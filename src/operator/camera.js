@@ -1,5 +1,5 @@
 import { FilesetResolver, HandLandmarker, PoseLandmarker, GestureRecognizer, FaceDetector, ObjectDetector, ImageSegmenter } from '@mediapipe/tasks-vision';
-import { MODELS, modelInfo, isHandModel } from '../shared/models.js';
+import { MODELS, MODEL_BY_ID, modelInfo, isHandModel } from '../shared/models.js';
 import { modelChips } from './models.js';
 import { SCENES } from '../shared/scenes.js';
 import { h } from './ui.js';
@@ -242,7 +242,7 @@ export class CameraDetector extends EventTarget {
     // torch model first, the gem model last (it reuses a hand model's task when there is one)
     const rank = (id) => (id === this.cfg.torch ? 0 : id === 'gem_hand' ? 2 : 1);
     const order = [...this.cfg.models].sort((a, b) => rank(a) - rank(b));
-    for (const id of order) if (!this.tasks.has(id) && !this.loadingIds.has(id)) await this.load(id);
+    for (const id of order) if (!MODEL_BY_ID[id]?.virtual && !this.tasks.has(id) && !this.loadingIds.has(id)) await this.load(id);
   }
 
   async load(id) {
@@ -310,6 +310,7 @@ export class CameraDetector extends EventTarget {
     let n = 0;
     for (const id of ids) {
       if (!this.running) break;
+      if (MODEL_BY_ID[id]?.virtual) continue;
       try {
         await this.pooled(id);
         n++;
@@ -856,7 +857,7 @@ export class CamPanel {
     const cfg = this.runConfig();
     const d = this.det;
     const same = cfg.torch === d.cfg.torch && cfg.hands === d.cfg.hands && cfg.models.length === d.cfg.models.length && cfg.models.every((id) => d.cfg.models.includes(id));
-    const missing = d.running && cfg.models.some((id) => !d.tasks.has(id) && !d.loadingIds.has(id) && d.models[id].state !== 'error');
+    const missing = d.running && cfg.models.some((id) => !MODEL_BY_ID[id]?.virtual && !d.tasks.has(id) && !d.loadingIds.has(id) && d.models[id].state !== 'error');
     if (same && !missing) return;
     if (!same) {
       const names = cfg.models.map((id) => modelInfo(id).short).join(' + ') || 'ปิด';
@@ -933,6 +934,48 @@ export class CamPanel {
     this.stats.title = parts.join('\n');
   }
 
+  /** the floor tracker's people on the camera picture: a box + number, a dot where they stand, and a line of where they just walked */
+  drawOverhead(g, w, hgt, label) {
+    const fc = this.overhead;
+    if (!fc || !this.det.running || !this.plan.config().models.includes('overhead')) return;
+    const col = '#7fe3a0';
+    const trails = (this.otrail ||= new Map());
+    const now = performance.now();
+    g.lineWidth = 2;
+    g.strokeStyle = 'rgba(79,179,200,0.8)'; // the play area the 4 corners mark
+    g.setLineDash([6, 5]);
+    g.beginPath();
+    fc.quad.forEach((q, i) => (i ? g.lineTo(q.x * w, q.y * hgt) : g.moveTo(q.x * w, q.y * hgt)));
+    g.closePath();
+    g.stroke();
+    g.setLineDash([]);
+    for (const p of fc.people) {
+      const t = trails.get(p.n) || [];
+      t.push({ x: p.cam.x, y: p.cam.y, at: now });
+      while (t.length && now - t[0].at > 2500) t.shift();
+      trails.set(p.n, t);
+      g.strokeStyle = col;
+      g.lineWidth = 2;
+      g.strokeRect(p.box.x * w, p.box.y * hgt, p.box.w * w, p.box.h * hgt);
+      g.beginPath(); // the walked line, fading with age
+      for (let i = 1; i < t.length; i++) {
+        g.globalAlpha = Math.max(0.1, 1 - (now - t[i].at) / 2500);
+        g.beginPath();
+        g.moveTo(t[i - 1].x * w, t[i - 1].y * hgt);
+        g.lineTo(t[i].x * w, t[i].y * hgt);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+      g.fillStyle = col;
+      g.beginPath();
+      g.arc(p.cam.x * w, p.cam.y * hgt, 6, 0, Math.PI * 2);
+      g.fill();
+      label(`คน ${p.n}${fc.onFloor(p.floor) ? '' : ' (นอกพื้นที่)'}`, (this.torch.cal.mirror ? p.box.x + p.box.w : p.box.x) * w + (this.torch.cal.mirror ? -3 : 3), p.box.y * hgt - 4, col);
+    }
+    for (const n of [...trails.keys()]) if (!fc.people.some((p) => p.n === n)) trails.delete(n);
+    if (!fc.people.length) label('ยังไม่พบคน — ' + (fc.method === 'motion' ? 'กด "จำพื้นว่าง" แล้วเดินเข้า' : 'ยืนให้เห็นตัวเต็มในภาพ'), 8, hgt - 8, '#ffcf6b');
+  }
+
   draw() {
     requestAnimationFrame(() => this.draw());
     const c = this.canvas;
@@ -970,6 +1013,7 @@ export class CamPanel {
       g.fillText(txt, 0, 0);
       g.restore();
     };
+    this.drawOverhead(g, w, hgt, label);
     const res = this.last;
     const by = res.byModel || {};
     if (by.segment?.mask && this.det.tasks.has('segment')) g.drawImage(this.maskCanvas, 0, 0, w, hgt);

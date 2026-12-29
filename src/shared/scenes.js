@@ -671,7 +671,7 @@ const hmmScene = (id, num, th, en, mood, moodTh, color, cover, cues) => ({
   id,
   show: 'hmm',
   after: HMM_BASE - 1 + hmmN++, // chained: each new scene sits right after the one before it
-  models: [],
+  models: id === 'h08' ? ['overhead'] : [], // the chair scene tracks people from above
   hands: 1,
   num,
   th,

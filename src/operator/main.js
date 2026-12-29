@@ -102,10 +102,12 @@ new SceneSwitcher(document.getElementById('scene-grid'), document.getElementById
 new Monitors(show, torch);
 const camPanelEl = document.getElementById('cam-panel');
 const camera = new CameraDetector(camPanelEl.querySelector('.cam-video'));
-const floorConsole = new FloorConsole(show, channel, document.getElementById('floor-mon'), topbar, camera);
-floorConsole.render();
 const plan = new ModelPlan(show);
+const floorConsole = new FloorConsole(show, channel, document.getElementById('floor-mon'), topbar, camera, plan);
+floorConsole.render();
 const camPanel = new CamPanel(camPanelEl, camera, torch, show, plan);
+camPanel.overhead = floorConsole;
+window.mindeFloorConsole = floorConsole;
 const effects = new EffectsPanel(document.getElementById('effects'), show, torch, plan, fxSound);
 new ModelsPanel(effects.bodies.models, plan, camera, show);
 effects.bodies.models.prepend(floorConsole.controls);

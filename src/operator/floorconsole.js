@@ -53,7 +53,8 @@ function homography(src) {
 }
 
 export class FloorConsole {
-  constructor(show, channel, root, topbar, camera) {
+  constructor(show, channel, root, topbar, camera, plan) {
+    this.plan = plan; // the "คนมุมบน" chip of the live scene turns tracking on/off
     this.camera = camera; // the main (top) camera: the only camera the show needs; camera 2 below is optional
     this.show = show;
     this.channel = channel;
@@ -330,11 +331,13 @@ export class FloorConsole {
 
   /** people from the active method, then given stable numbers (1-3) so "follow person 2" keeps meaning the same person */
   detect() {
-    const shared = !this.stream && this.camera?.running ? this.camera.stream : null;
+    const wanted = !this.plan || this.plan.config().models.includes('overhead');
+    const shared = wanted && !this.stream && this.camera?.running ? this.camera.stream : null;
     if (shared && this.video.srcObject !== shared) { this.video.srcObject = shared; this.video.play().catch(() => {}); this.note = 'ใช้กล้องหลัก'; }
     if (!shared && !this.stream && this.video.srcObject) this.video.srcObject = null;
     const v = this.video;
-    if ((!this.stream && !shared) || v.readyState < 2 || !v.videoWidth || v.currentTime === this.lastFrame) return;
+    if (!wanted && !this.stream) this.people = [];
+    if (!wanted || (!this.stream && !shared) || v.readyState < 2 || !v.videoWidth || v.currentTime === this.lastFrame) return;
     let found = []; // [{ u, v, w, h }] camera 0..1 (v = where the person touches the floor)
     if (this.method === 'motion') {
       const g = this.gcv.getContext('2d', { willReadFrequently: true });
