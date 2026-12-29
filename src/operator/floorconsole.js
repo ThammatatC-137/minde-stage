@@ -53,7 +53,8 @@ function homography(src) {
 }
 
 export class FloorConsole {
-  constructor(show, channel, root, topbar) {
+  constructor(show, channel, root, topbar, camera) {
+    this.camera = camera; // the main (top) camera: the only camera the show needs; camera 2 below is optional
     this.show = show;
     this.channel = channel;
     let saved = {};
@@ -75,9 +76,9 @@ export class FloorConsole {
     this.method = saved.method || 'motion';
     this.followWho = 'all'; // all | 1 | 2 | 3 | chair
     this.motion = new MotionDetector();
-    this.grab = document.createElement('canvas');
-    this.grab.width = this.motion.w;
-    this.grab.height = this.motion.h;
+    this.gcv = document.createElement('canvas');
+    this.gcv.width = this.motion.w;
+    this.gcv.height = this.motion.h;
     this.tracker = new PersonTracker({ holdMs: 900, max: 3 });
     this.hadWalkers = false;
     this.note = '';
@@ -157,7 +158,7 @@ export class FloorConsole {
     });
     navigator.mediaDevices?.addEventListener?.('devicechange', () => this.listDevices());
     this.camBtn = h('button', { class: 'mini', onclick: () => (this.stream ? this.closeCamera() : this.openCamera()) }, '▶ เปิดกล้อง 2');
-    this.status = h('p', { class: 'fc-status' }, 'กล้อง 2 ยังปิดอยู่');
+    this.status = h('p', { class: 'fc-status' }, 'ยังไม่ได้เปิดกล้องหลัก — กด "เปิดกล้อง" ที่กล่อง CAM ด้านบน');
     const feet = h('input', { type: 'checkbox', class: 'switch' });
     feet.checked = this.feet;
     feet.addEventListener('change', () => ((this.feet = feet.checked), this.saveCal()));
@@ -194,6 +195,7 @@ export class FloorConsole {
         {},
         h('div', { class: 'fc-row' }, h('button', { class: 'mini', onclick: () => ((this.picking = []), this.render()) }, 'ปรับ 4 มุมพื้น'), h('button', { class: 'mini', onclick: () => ((this.quad = DEFAULT_QUAD), (this.picking = null), this.saveCal(), this.render()) }, 'รีเซ็ตมุม')),
         h('div', { class: 'fc-row' }, toggle(feet, 'จับที่เท้า')),
+        h('div', { class: 'fc-row' }, h('small', {}, 'กล้อง 2 แยก (ไม่ใช้แล้ว)'), this.device, h('button', { class: 'mini', onclick: () => this.listDevices() }, '⟳'), this.camBtn),
       ),
     );
     const moreBtn = h('button', { class: 'mini', onclick: () => {
@@ -203,6 +205,14 @@ export class FloorConsole {
       this.render();
     } }, '⚙ ตั้งค่าพื้น');
 
+    // the floor effects + people-finder live with the other effects / models (right-hand tabs), not in the floor monitor
+    this.controls = h('div', { class: 'floor-controls' },
+      h('div', { class: 'sub-head' }, h('b', {}, 'เอฟเฟกต์พื้น + คนมุมบน'), h('small', {}, 'FLOOR · ใช้กล้องหลักด้านบน')),
+      h('div', { class: 'fc-row' }, ...this.modeRow(), h('button', { class: 'mini', onclick: () => this.show.setFloor({ reset: true }) }, 'ซ่อม / ล้าง'), this.rotBtn),
+      h('div', { class: 'fc-row' }, h('small', {}, 'วิธีจับคน'), this.methodSel, this.learnBtn),
+      h('div', { class: 'fc-row' }, this.whoSel),
+      this.status,
+    );
     root.append(
       h('div', { class: 'pane-head' }, h('span', { class: 'mon-tag floor' }, 'FLOOR'), h('span', { class: 'prog-label' }, 'โปรเจกเตอร์ 2 + กล้อง 2'), badge,
         h('button', { class: 'mini', title: 'โหลดจอพรีวิวใหม่', onclick: load }, '⟳')),
@@ -214,13 +224,8 @@ export class FloorConsole {
           { class: 'fc-pair' },
           h('div', { class: 'fc-screen' }, frame, this.marks, this.pad),
           h('div', { class: 'fc-cam' }, this.video, this.overlay),
-          h('div', { class: 'fc-row' }, ...this.modeRow(), h('button', { class: 'mini', onclick: () => this.show.setFloor({ reset: true }) }, 'ซ่อม / ล้าง'), this.rotBtn),
-          h('div', { class: 'fc-row' }, h('small', {}, 'วิธีจับคน'), this.methodSel, this.learnBtn),
-          h('div', { class: 'fc-row' }, this.whoSel),
-          h('div', { class: 'fc-row' }, this.device, h('button', { class: 'mini', title: 'ค้นหากล้องใหม่', onclick: () => this.listDevices() }, '⟳'), this.camBtn),
         ),
         h('div', { class: 'fc-row' }, h('button', { class: 'mini fc-open', title: 'เปิดจอพื้นบนโปรเจกเตอร์ตัวที่ 2 แล้วคลิกหนึ่งครั้งที่หน้านั้นเพื่อเต็มจอ', onclick: () => topbar.openOnProjector('floor') }, '⛶ เปิดบนโปรเจกเตอร์ 2'), moreBtn),
-        this.status,
         more,
       ),
     );
@@ -304,7 +309,7 @@ export class FloorConsole {
 
   closeCamera() {
     this.release();
-    this.status.textContent = 'กล้อง 2 ปิดอยู่';
+    this.status.textContent = 'ยังไม่ได้เปิดกล้องหลัก — กด "เปิดกล้อง" ที่กล่อง CAM ด้านบน';
     this.render();
   }
 
@@ -325,14 +330,17 @@ export class FloorConsole {
 
   /** people from the active method, then given stable numbers (1-3) so "follow person 2" keeps meaning the same person */
   detect() {
+    const shared = !this.stream && this.camera?.running ? this.camera.stream : null;
+    if (shared && this.video.srcObject !== shared) { this.video.srcObject = shared; this.video.play().catch(() => {}); this.note = 'ใช้กล้องหลัก'; }
+    if (!shared && !this.stream && this.video.srcObject) this.video.srcObject = null;
     const v = this.video;
-    if (!this.stream || v.readyState < 2 || !v.videoWidth || v.currentTime === this.lastFrame) return;
+    if ((!this.stream && !shared) || v.readyState < 2 || !v.videoWidth || v.currentTime === this.lastFrame) return;
     let found = []; // [{ u, v, w, h }] camera 0..1 (v = where the person touches the floor)
     if (this.method === 'motion') {
-      const g = this.grab.getContext('2d', { willReadFrequently: true });
-      g.drawImage(v, 0, 0, this.grab.width, this.grab.height);
-      const px = g.getImageData(0, 0, this.grab.width, this.grab.height).data;
-      const gray = new Uint8Array(this.grab.width * this.grab.height);
+      const g = this.gcv.getContext('2d', { willReadFrequently: true });
+      g.drawImage(v, 0, 0, this.gcv.width, this.gcv.height);
+      const px = g.getImageData(0, 0, this.gcv.width, this.gcv.height).data;
+      const gray = new Uint8Array(this.gcv.width * this.gcv.height);
       for (let i = 0; i < gray.length; i++) gray[i] = (px[i * 4] * 77 + px[i * 4 + 1] * 150 + px[i * 4 + 2] * 29) >> 8;
       if (this.learnNext) {
         this.motion.learn(gray);

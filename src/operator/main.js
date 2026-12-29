@@ -100,14 +100,15 @@ show.addEventListener('log', (e) => log.add(e.detail.kind, e.detail.text));
 const torch = new TorchFeed(channel);
 new SceneSwitcher(document.getElementById('scene-grid'), document.getElementById('subcues'), document.getElementById('transport'), show);
 new Monitors(show, torch);
-const floorConsole = new FloorConsole(show, channel, document.getElementById('floor-mon'), topbar);
-floorConsole.render();
 const camPanelEl = document.getElementById('cam-panel');
 const camera = new CameraDetector(camPanelEl.querySelector('.cam-video'));
+const floorConsole = new FloorConsole(show, channel, document.getElementById('floor-mon'), topbar, camera);
+floorConsole.render();
 const plan = new ModelPlan(show);
 const camPanel = new CamPanel(camPanelEl, camera, torch, show, plan);
 const effects = new EffectsPanel(document.getElementById('effects'), show, torch, plan, fxSound);
 new ModelsPanel(effects.bodies.models, plan, camera, show);
+effects.bodies.models.prepend(floorConsole.controls);
 new TriggerPanel(document.getElementById('triggers'), show, detection);
 new AudioPanel(document.getElementById('audio'), show, deck);
 new ScanPanel(document.getElementById('scan-mon'), show);
@@ -123,14 +124,15 @@ window.mindeDeck = deck;
 /* ---------------- bottom area: one thing at a time ---------------- */
 function initBottomTabs() {
   const row = document.querySelector('.bottom-row');
-  const tabs = [['floor-mon', 'พื้น + กล้อง 2'], ['scan-mon', 'สแกนแร่ · มือถือ'], ['log', 'บันทึกเหตุการณ์']];
-  const buttons = tabs.map(([id, label]) => h('button', { class: 'mini', onclick: () => select(id) }, label));
-  const select = (id) => tabs.forEach(([tab], i) => {
+  const tabs = [['floor-mon', 'ตั้งค่าพื้น (จอพรีวิว)'], ['scan-mon', 'สแกนแร่ · มือถือ'], ['log', 'บันทึกเหตุการณ์']];
+  const buttons = tabs.map(([id, label]) => h('button', { class: 'mini', onclick: () => select(on === id ? '' : id) }, label)); // click again = hide
+  let on = '';
+  const select = (id) => (on = id, tabs.forEach(([tab], i) => {
     document.getElementById(tab).classList.toggle('tab-on', tab === id);
     buttons[i].classList.toggle('on', tab === id);
-  });
+  }));
   row.prepend(h('div', { class: 'bottom-tabs' }, ...buttons));
-  select('floor-mon');
+  select('log');
 }
 
 /* ---------------- standby banner + takeover ---------------- */
