@@ -1270,3 +1270,4 @@ body.op.narrow .panel-body { overflow-x: hidden; }
 .sc-status li.ok { border-color: #39ff6a; }
 .sc-status li.bad { border-color: #ff8a3c; }
 .sc-copied { color: #39ff6a; }
+.fc-map { width: 100%; max-width: 480px; aspect-ratio: 16 / 9; display: block; margin: 4px 0; background: #0b0f13; border: 1px solid #243040; border-radius: 4px; }

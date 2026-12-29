@@ -160,6 +160,9 @@ export class FloorConsole {
     });
     navigator.mediaDevices?.addEventListener?.('devicechange', () => this.listDevices());
     this.camBtn = h('button', { class: 'mini', onclick: () => (this.stream ? this.closeCamera() : this.openCamera()) }, '▶ เปิดกล้อง 2');
+    this.mapCv = h('canvas', { class: 'fc-map', width: 480, height: 270, title: 'แผนที่พื้นแบบ 3 มิติ: เห็นว่าระบบคิดว่าคุณยืนตรงไหนของพื้นที่ฉาย' });
+    this.mapNote = h('p', { class: 'fc-status' }, '');
+    this.mapTrail = new Map();
     this.status = h('p', { class: 'fc-status' }, 'ยังไม่ได้เปิดกล้องหลัก — กด "เปิดกล้อง" ที่กล่อง CAM ด้านบน');
     const feet = h('input', { type: 'checkbox', class: 'switch' });
     feet.checked = this.feet;
@@ -215,6 +218,8 @@ export class FloorConsole {
       h('div', { class: 'fc-row' }, h('small', {}, 'วิธีจับคน'), this.methodSel, this.learnBtn),
       h('div', { class: 'fc-row' }, this.whoSel),
       this.status,
+      this.mapCv,
+      this.mapNote,
     );
     root.append(
       h('div', { class: 'pane-head' }, h('span', { class: 'mon-tag floor' }, 'FLOOR'), h('span', { class: 'prog-label' }, 'โปรเจกเตอร์ 2 + กล้อง 2'), badge,
@@ -458,7 +463,84 @@ export class FloorConsole {
     if (this.mouse) points.push(this.mouse);
     if (this.show.active && (points.length || this.hadWalkers)) this.channel.post({ type: 'walkers', points });
     this.hadWalkers = points.length > 0;
+    if (points.length) this.sentAt = performance.now();
     this.drawCam();
+    this.drawMap(points);
+  }
+
+  /** a small 3D-looking view of the projected floor: where the system thinks each person stands, plus the walked line the effect follows */
+  drawMap(points) {
+    const cv = this.mapCv;
+    if (!cv.offsetParent) return;
+    const g = cv.getContext('2d');
+    const W = cv.width;
+    const H = cv.height;
+    g.clearRect(0, 0, W, H);
+    // perspective: the back edge (y=0, next to the set) is narrower and higher; the audience edge (y=1) is wide and low
+    const proj = (x, y) => {
+      const k = 0.55 + 0.45 * y; // width scale at depth y
+      return { x: W / 2 + (x - 0.5) * W * 0.86 * k, y: H * 0.2 + y * H * 0.68, k };
+    };
+    const quad = [proj(0, 0), proj(1, 0), proj(1, 1), proj(0, 1)];
+    g.fillStyle = 'rgba(120,28,28,0.35)';
+    g.strokeStyle = '#4fb3c8';
+    g.lineWidth = 2;
+    g.beginPath();
+    quad.forEach((q, i) => (i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)));
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.strokeStyle = 'rgba(79,179,200,0.25)';
+    g.lineWidth = 1;
+    for (let i = 1; i < 8; i++) {
+      const a = proj(i / 8, 0);
+      const b = proj(i / 8, 1);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      const l = proj(0, i / 8);
+      const r = proj(1, i / 8);
+      g.beginPath(); g.moveTo(l.x, l.y); g.lineTo(r.x, r.y); g.stroke();
+    }
+    const chair = this.fx.spots?.[0];
+    if (chair) {
+      const c = proj(chair.x, chair.y);
+      g.fillStyle = '#ffb36b';
+      g.fillRect(c.x - 6, c.y - 6, 12, 12);
+    }
+    g.fillStyle = '#9fb0bf';
+    g.font = '12px sans-serif';
+    g.fillText('ชิดฉาก', W / 2 - 22, H * 0.15);
+    g.fillText('ฝั่งคนดู', W / 2 - 24, H * 0.95);
+    const now = performance.now();
+    points.forEach((p, i) => {
+      const t = this.mapTrail.get(i) || [];
+      t.push({ x: p.x, y: p.y, at: now });
+      while (t.length && now - t[0].at > 4000) t.shift();
+      this.mapTrail.set(i, t);
+      g.strokeStyle = '#b3121f'; // the blood line
+      g.lineCap = 'round';
+      for (let j = 1; j < t.length; j++) {
+        const a = proj(t[j - 1].x, t[j - 1].y);
+        const b = proj(t[j].x, t[j].y);
+        g.globalAlpha = Math.max(0.1, 1 - (now - t[j].at) / 4000);
+        g.lineWidth = 6 * b.k;
+        g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      }
+      g.globalAlpha = 1;
+      const q = proj(p.x, p.y);
+      const sc = q.k * 1.0; // a standing figure: closer = bigger
+      g.fillStyle = 'rgba(0,0,0,0.4)';
+      g.beginPath(); g.ellipse(q.x, q.y, 16 * sc, 6 * sc, 0, 0, 7); g.fill();
+      g.strokeStyle = '#7fe3a0';
+      g.fillStyle = '#7fe3a0';
+      g.lineWidth = 5 * sc;
+      g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(q.x, q.y - 34 * sc); g.stroke();
+      g.beginPath(); g.arc(q.x, q.y - 44 * sc, 8 * sc, 0, 7); g.fill();
+    });
+    for (const k of [...this.mapTrail.keys()]) if (k >= points.length) this.mapTrail.delete(k);
+    const live = this.sentAt && now - this.sentAt < 500;
+    this.mapNote.textContent = points.length
+      ? `พบ ${points.length} คน · ส่งตำแหน่งไปจอพื้นแล้ว · เอฟเฟกต์ตอนนี้: ${(FLOOR_MODES.find((m) => m.id === this.fx.mode) || {}).th || '-'}${this.fx.mode === 'trail' || this.fx.mode === 'hands' ? '' : ' ⚠ เลือก "รอยเลือดตามเดิน" ก่อน จึงจะเห็นรอย'}`
+      : live ? '' : 'ยังไม่เจอคนในพื้นที่เล่น (ยืนให้เห็นเท้า และเช็กกรอบฟ้าในกล่อง CAM)';
   }
 
   drawCam() {
