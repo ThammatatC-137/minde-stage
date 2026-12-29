@@ -2,7 +2,7 @@
  * Interactive floor console: floor effects (manual), safe spots, and camera 2 looking at the floor.
  * Camera 2 finds people and maps them through a 4-corner calibration into floor coordinates 0..1.
  */
-import { FilesetResolver, ObjectDetector } from '@mediapipe/tasks-vision';
+import { FilesetResolver, ObjectDetector, PoseLandmarker } from '@mediapipe/tasks-vision';
 import { h } from './ui.js';
 import { CameraDetector } from './camera.js';
 import { SCOPE_QUERY } from '../shared/protocol.js';
@@ -74,7 +74,8 @@ export class FloorConsole {
     this.stream = null;
     this.detector = null;
     // overhead camera: 'person' = side-view person detector (needs a tilted camera), 'motion' = blobs that differ from the empty floor (works straight from above)
-    this.method = saved.method || 'motion';
+    this.method = saved.method || 'pose';
+    if (!localStorage.getItem('minde-floor-pose')) { localStorage.setItem('minde-floor-pose', '1'); this.method = 'pose'; } // one-time: the front-camera pose finder becomes the default
     this.followWho = 'all'; // all | 1 | 2 | 3 | chair
     this.motion = new MotionDetector();
     this.gcv = document.createElement('canvas');
@@ -165,8 +166,9 @@ export class FloorConsole {
     feet.addEventListener('change', () => ((this.feet = feet.checked), this.saveCal()));
 
     this.methodSel = h('select', { class: 'sel', title: 'วิธีหาคนจากกล้อง 2' },
-      h('option', { value: 'motion' }, 'มุมบน: จับการเคลื่อนไหว (แนะนำ)'),
-      h('option', { value: 'person' }, 'จับคน (กล้องเอียง)'));
+      h('option', { value: 'pose' }, 'กล้องด้านหน้า/เอียง: หาเท้า (แนะนำ)'),
+      h('option', { value: 'person' }, 'กล้องเอียง: จับกรอบคน'),
+      h('option', { value: 'motion' }, 'กล้องมุมบน: จับการเคลื่อนไหว'));
     this.methodSel.value = this.method;
     this.methodSel.addEventListener('change', () => ((this.method = this.methodSel.value), this.tracker.reset(), this.saveCal(), this.render()));
     this.whoSel = h('select', { class: 'sel', title: 'ให้เอฟเฟกต์ตามใคร' },
@@ -329,6 +331,49 @@ export class FloorConsole {
     this.render();
   }
 
+  /** load the model the chosen method needs (once, in the background); the shared main camera never goes through openCamera */
+  async ensureModel() {
+    const kind = this.method;
+    if (kind === 'motion' || this.loadingModel || this.detectors?.[kind]) return;
+    this.loadingModel = true;
+    this.status.textContent = 'กำลังโหลดโมเดลจับคน…';
+    try {
+      const fileset = await FilesetResolver.forVisionTasks(new URL('./mediapipe', location.href).href.replace(/\/$/, ''));
+      const make = (delegate) => kind === 'pose'
+        ? PoseLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: new URL('./models/pose_landmarker_lite.task', location.href).href, delegate }, runningMode: 'VIDEO', numPoses: 3, minPoseDetectionConfidence: 0.4, minTrackingConfidence: 0.4 })
+        : ObjectDetector.createFromOptions(fileset, { baseOptions: { modelAssetPath: new URL('./models/efficientdet_lite0.tflite', location.href).href, delegate }, runningMode: 'VIDEO', scoreThreshold: 0.35, maxResults: 8, categoryAllowlist: ['person'] });
+      (this.detectors ||= {})[kind] = await make('GPU').catch(() => make('CPU'));
+    } catch (err) {
+      this.status.textContent = `โหลดโมเดลจับคนไม่สำเร็จ: ${err?.message || err}`;
+    }
+    this.loadingModel = false;
+  }
+
+  /** where each pose's feet are: the ankles, else the foot tips, else estimated from hips and shoulders */
+  poseFeet(l) {
+    const ok = (i) => l[i] && (l[i].visibility ?? 1) > 0.35;
+    const pts = [27, 28].filter(ok).map((i) => l[i]);
+    const tips = [29, 30, 31, 32].filter(ok).map((i) => l[i]);
+    let u;
+    let v;
+    if (pts.length) {
+      u = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+      v = Math.max(...pts.map((p) => p.y)) + 0.01;
+    } else if (tips.length) {
+      u = tips.reduce((a, p) => a + p.x, 0) / tips.length;
+      v = Math.max(...tips.map((p) => p.y));
+    } else {
+      const hip = [23, 24].filter(ok).map((i) => l[i]);
+      const sh = [11, 12].filter(ok).map((i) => l[i]);
+      if (!hip.length || !sh.length) return null;
+      const hy = hip.reduce((a, p) => a + p.y, 0) / hip.length;
+      const sy = sh.reduce((a, p) => a + p.y, 0) / sh.length;
+      u = hip.reduce((a, p) => a + p.x, 0) / hip.length;
+      v = hy + Math.max(0.05, hy - sy) * 1.9; // legs are about twice the torso: a guess when the feet are out of view
+    }
+    return { u, v };
+  }
+
   /** people from the active method, then given stable numbers (1-3) so "follow person 2" keeps meaning the same person */
   detect() {
     const wanted = !this.plan || this.plan.config().models.includes('overhead');
@@ -350,9 +395,22 @@ export class FloorConsole {
         this.learnNext = false;
       }
       found = this.motion.update(gray).map((b) => ({ u: b.x, v: b.y, w: b.w, h: b.h }));
+    } else if (this.method === 'pose') {
+      const det = this.detectors?.pose;
+      if (!det) return this.ensureModel();
+      const res = det.detectForVideo(v, performance.now());
+      for (const l of res.landmarks || []) {
+        const f = this.poseFeet(l);
+        if (!f) continue;
+        const xs = l.map((p) => p.x);
+        const ys = l.map((p) => p.y);
+        const top = Math.min(...ys);
+        found.push({ u: f.u, v: Math.min(1.2, f.v), w: Math.max(...xs) - Math.min(...xs), h: Math.max(0.05, f.v - top) });
+      }
     } else {
-      if (!this.detector) return;
-      const res = this.detector.detectForVideo(v, performance.now());
+      const det = this.detectors?.person || this.detector;
+      if (!det) return this.ensureModel();
+      const res = det.detectForVideo(v, performance.now());
       found = res.detections.map(({ boundingBox: b }) => ({
         u: (b.originX + b.width / 2) / v.videoWidth,
         v: (b.originY + b.height * (this.feet ? 0.97 : 0.5)) / v.videoHeight,
@@ -362,14 +420,20 @@ export class FloorConsole {
     }
     this.lastFrame = v.currentTime;
     const map = homography(this.quad);
-    this.people = this.tracker.update(found, performance.now()).filter((t) => !t.lost).map((t) => ({
-      n: t.n,
-      cam: { x: t.u, y: t.v },
-      box: { x: t.u - t.w / 2, y: t.v - t.h / 2, w: t.w, h: t.h },
-      floor: map(t.u, t.v),
-    }));
+    const sm = (this.smooth ||= {});
+    const seen = new Set();
+    this.people = this.tracker.update(found, performance.now()).filter((t) => !t.lost).map((t) => {
+      seen.add(t.n);
+      const o = sm[t.n];
+      const k = this.method === 'pose' ? 0.45 : 0.7; // pose feet jitter: smooth them, keep it quick enough for walking
+      const u = o ? o.u + (t.u - o.u) * k : t.u;
+      const vv = o ? o.v + (t.v - o.v) * k : t.v;
+      sm[t.n] = { u, v: vv };
+      return { n: t.n, cam: { x: u, y: vv }, box: { x: u - t.w / 2, y: this.method === 'motion' ? vv - t.h / 2 : vv - t.h, w: t.w, h: t.h }, floor: map(u, vv) };
+    });
+    for (const n of Object.keys(sm)) if (!seen.has(Number(n))) delete sm[n];
     const inside = this.people.filter((p) => this.onFloor(p.floor)).length;
-    const how = this.method === 'motion' ? 'จับการเคลื่อนไหว' : 'จับคน';
+    const how = { motion: 'จับการเคลื่อนไหว', pose: 'หาเท้า', person: 'จับกรอบคน' }[this.method];
     this.status.textContent = `${this.note} · ${how} · พบ ${this.people.length} คน · อยู่ในพื้นที่เล่น ${inside} คน`;
   }
 
