@@ -55,7 +55,7 @@ export class ModelPlan extends EventTarget {
   }
 
   defaults(k) {
-    if (k === PRE) return { models: ['hand'], hands: 2 };
+    if (k === PRE) return { models: ['gesture'], hands: 2 };
     const sc = SCENES[k];
     return { models: sc?.models || [], hands: sc?.hands || 1 };
   }

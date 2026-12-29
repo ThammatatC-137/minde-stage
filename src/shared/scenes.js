@@ -714,10 +714,14 @@ SCENES.push(
   ]),
   // SCENE ของเก้าอี้ — Real world: เก้าอี้ = อำนาจที่ล่วงละเมิดพื้นที่ปลอดภัย · Kate world: มือยื่นออกมาจากเก้าอี้ (ตีความเป็นสัญลักษณ์ ไม่แสดงความรุนแรงตรง ๆ)
   hmmScene('h08', 'K-เก้าอี้', 'เก้าอี้ · มือที่ยื่นมา', 'The chair · reaching hands', 'dread', 'หวาดระแวง', '#b3121f', 'h_cover_chair.jpg', [
-    hmmCue('CH1', 'Kate นั่งเก้าอี้', 'Kate in the chair', 'ภาพเซตเก้าอี้โทนแดงเลือด (ภาพหลัง) + พื้นไม้เปื้อนแดงที่ฉายลงพื้น · วนซ้ำ · พื้นปกติ รอนักแสดงเข้า', 'h_chair_back_loop', true, 'h_chair_floor_loop'),
+    hmmCue('CH1', 'Kate นั่งเก้าอี้', 'Kate in the chair', 'ภาพพื้นของฉากเก้าอี้ (ฉายลงพื้น) · ภาพฉากหลังเก็บแยกไว้ · วนซ้ำ · รอนักแสดงเข้า', 'h_chair_back_loop', true, 'h_chair_floor_loop'),
     hmmCue('CH2', 'มือยื่นเข้ามา', 'Hands reach', 'เปิดพื้นโหมด "มือจากเงา" (ปุ่มในแท็บจอพื้น): มือเงายื่นมาหาตัวนักแสดงที่เดินบนพื้น · ยืนนิ่ง = มือเข้าใกล้และจับ · ขยับเร็ว = มือหดหนี', 'h_chair_back_loop', true, 'h_chair_floor_loop'),
   ]),
 );
+
+// The show is now ONLY the chair scene (h08), projected onto the floor: every other built-in scene is taken out of the show.
+// (flag only, the old definitions stay in the file so nothing else shifts)
+for (const s of SCENES) if (s.id !== 'h08') s.deleted = true;
 
 /** Flattened cue list helpers */
 export function cueAt(sceneIndex, cueIndex) {

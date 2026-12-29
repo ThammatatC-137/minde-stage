@@ -71,8 +71,8 @@ function applyState(state, initial = false) {
   floorFx?.setState(state);
   if (screen === 'floor') {
     // the floor projector only covers the top-left corner of this window: shrink the picture into it, rest stays black
-    const fw = Math.min(1, Math.max(0.1, state.floorFx?.winW ?? 0.5));
-    const fh = Math.min(1, Math.max(0.1, state.floorFx?.winH ?? 0.5));
+    const fw = Math.min(1, Math.max(0.1, state.floorFx?.winW ?? 1));
+    const fh = Math.min(1, Math.max(0.1, state.floorFx?.winH ?? 1));
     for (const el of [canvas, floorFx?.canvas]) if (el) Object.assign(el.style, { transformOrigin: '0 0', transform: `scale(${fw}, ${fh})` });
   }
   scanLayer?.setState(state);
@@ -267,6 +267,9 @@ if (!preview) {
     };
     window.addEventListener('pointerdown', go, true);
     window.addEventListener('keydown', go, true);
+    // the window is already opened at full-screen size; also try real fullscreen right away (the browser may refuse without a click)
+    try { Promise.resolve(toggleFullscreen()).catch(() => {}); } catch { /* needs a click */ }
+    if (k && window.innerWidth >= screen.availWidth - 20) k.textContent = '';
   }
   window.addEventListener('mousemove', wake);
   document.addEventListener('fullscreenchange', wake);

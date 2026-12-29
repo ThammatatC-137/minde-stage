@@ -23,6 +23,7 @@ export const MODELS = [
   },
   {
     id: 'hand',
+    retired: true, // duplicate of another backdrop model: removed from the pickers (floor camera uses its own detector)
     short: 'ไฟฉายมือ',
     color: '#7fdcff', // overlay colour in the CAM monitor
     kind: 'hand',
@@ -72,6 +73,7 @@ export const MODELS = [
   },
   {
     id: 'pose_full',
+    retired: true, // duplicate of another backdrop model: removed from the pickers (floor camera uses its own detector)
     short: 'ไฟฉายตัว+',
     color: '#8f7dff', // overlay colour in the CAM monitor
     kind: 'pose',
@@ -84,6 +86,7 @@ export const MODELS = [
   },
   {
     id: 'pose_hand',
+    retired: true, // duplicate of another backdrop model: removed from the pickers (floor camera uses its own detector)
     short: 'ไฟฉายตัวไกล',
     color: '#ffa0c8', // overlay colour in the CAM monitor
     kind: 'posehand', // pose landmarker (lite); shares the task with 'pose' when both run
@@ -109,6 +112,7 @@ export const MODELS = [
   },
   {
     id: 'object',
+    retired: true, // duplicate of another backdrop model: removed from the pickers (floor camera uses its own detector)
     short: 'ไฟฉายคน/วัตถุ',
     color: '#ffe07a', // overlay colour in the CAM monitor
     kind: 'object',
@@ -153,7 +157,7 @@ export const isPointModel = (id) => !!MODEL_BY_ID[id]?.kind && MODEL_BY_ID[id].k
 /** models that follow HANDS: the scene's hand count applies (1 = HandLock follows one hand) */
 export const isHandModel = (id) => id === 'hand' || id === 'gesture';
 /** selectable models (no 'off' — an empty list means off) */
-export const CAMERA_MODELS = MODELS.filter((m) => m.id !== 'off');
+export const CAMERA_MODELS = MODELS.filter((m) => m.id !== 'off' && !m.retired);
 
 /**
  * Gesture → action mappings (gesture recognizer only). `scenes` are scene indexes (0-based);

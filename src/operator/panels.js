@@ -200,7 +200,7 @@ export class TopBar {
     }
     const feat = target
       ? `noopener,popup=yes,left=${target.availLeft},top=${target.availTop},width=${target.availWidth},height=${target.availHeight}`
-      : 'noopener,popup=yes,width=1280,height=720';
+      : `noopener,popup=yes,left=${screen.availLeft || 0},top=${screen.availTop || 0},width=${screen.availWidth},height=${screen.availHeight}`; // no second screen found: the whole current screen
     window.open(url, '_blank', feat);
     this.show.log('sys', target ? `เปิด ${id} บนจอที่สอง (${target.label || 'จอที่สอง'}) — คลิกหนึ่งครั้งที่หน้านั้นเพื่อเต็มจอ` : `เปิดหน้าต่าง ${id} (ลากไปจอโปรเจกเตอร์เอง)`);
   }
@@ -223,8 +223,8 @@ export class TopBar {
           onclick: () => {
             // noopener: the output gets its own browser process, so heavy camera/model work in this
             // page can never stall the projector (sync still works via BroadcastChannel/localStorage)
-            window.open(`./stage.html?screen=${s.id}${SCOPE_QUERY}`, '_blank', 'noopener,popup=yes,width=1280,height=720');
-            this.show.log('sys', `เปิดหน้าต่าง ${s.en}`);
+            // a separate window that already fills the screen (on the second monitor when the browser lets us see it), no extra full-screen click
+            this.openOnProjector(s.id);
             setTimeout(() => {
               if (!this.pills[s.id].pill.classList.contains('ok') && !this.pills[s.id].pill.classList.contains('on'))
                 this.show.log('sys', `${s.en} ยังไม่เชื่อมต่อ — ถ้าไม่มีหน้าต่างใหม่ ให้อนุญาตป็อปอัปสำหรับหน้านี้`);
@@ -806,7 +806,7 @@ export class AudioPanel {
     this.deck = deck;
     this.follow = true;
     this.viewScene = Math.max(0, show.state.scene);
-    this.sceneSel = h('select', { class: 'sel' }, SCENES.map((sc, i) => h('option', { value: i }, `ฉาก ${sc.num} · ${sc.en}`)));
+    this.sceneSel = h('select', { class: 'sel' }, SCENES.map((sc, i) => (sc.deleted ? null : h('option', { value: i }, `ฉาก ${sc.num} · ${sc.en}`))).filter(Boolean));
     this.sceneSel.addEventListener('change', () => {
       this.viewScene = parseInt(this.sceneSel.value, 10);
       this.follow = this.viewScene === show.state.scene;

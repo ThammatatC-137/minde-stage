@@ -6,6 +6,8 @@ import { FilesetResolver, ObjectDetector } from '@mediapipe/tasks-vision';
 import { h } from './ui.js';
 import { CameraDetector } from './camera.js';
 import { SCOPE_QUERY } from '../shared/protocol.js';
+import { MotionDetector } from './overhead.js';
+import { PersonTracker } from './persontrack.js';
 
 const CAL_KEY = 'minde-floorcam';
 export const FLOOR_MODES = [
@@ -68,6 +70,14 @@ export class FloorConsole {
     this.editing = false;
     this.stream = null;
     this.detector = null;
+    // overhead camera: 'person' = side-view person detector (needs a tilted camera), 'motion' = blobs that differ from the empty floor (works straight from above)
+    this.method = saved.method || 'motion';
+    this.followWho = 'all'; // all | 1 | 2 | 3 | chair
+    this.motion = new MotionDetector();
+    this.grab = document.createElement('canvas');
+    this.grab.width = this.motion.w;
+    this.grab.height = this.motion.h;
+    this.tracker = new PersonTracker({ holdMs: 900, max: 3 });
     this.hadWalkers = false;
     this.note = '';
     this.modeButtons = [];
@@ -75,11 +85,19 @@ export class FloorConsole {
     this.listDevices();
     show.addEventListener('change', () => this.render());
     setInterval(() => this.tick(), 70);
+    // the earlier corner-crop defaults (50% x 28%, 50% x 50%) are replaced once by full screen; later changes by the operator stay
+    setTimeout(() => {
+      const f = this.fx;
+      if (!localStorage.getItem('minde-floor-full') && this.show.active !== false) {
+        localStorage.setItem('minde-floor-full', '1');
+        if (f.winW !== 1 || f.winH !== 1) this.show.setFloor({ winW: 1, winH: 1 });
+      }
+    }, 1500);
     this.render();
   }
 
   saveCal() {
-    localStorage.setItem(CAL_KEY, JSON.stringify({ quad: this.quad, feet: this.feet, deviceId: this.deviceId }));
+    localStorage.setItem(CAL_KEY, JSON.stringify({ quad: this.quad, feet: this.feet, deviceId: this.deviceId, method: this.method }));
   }
 
   get fx() {
@@ -143,6 +161,19 @@ export class FloorConsole {
     feet.checked = this.feet;
     feet.addEventListener('change', () => ((this.feet = feet.checked), this.saveCal()));
 
+    this.methodSel = h('select', { class: 'sel', title: 'วิธีหาคนจากกล้อง 2' },
+      h('option', { value: 'motion' }, 'มุมบน: จับการเคลื่อนไหว (แนะนำ)'),
+      h('option', { value: 'person' }, 'จับคน (กล้องเอียง)'));
+    this.methodSel.value = this.method;
+    this.methodSel.addEventListener('change', () => ((this.method = this.methodSel.value), this.tracker.reset(), this.saveCal(), this.render()));
+    this.whoSel = h('select', { class: 'sel', title: 'ให้เอฟเฟกต์ตามใคร' },
+      h('option', { value: 'all' }, 'ตามทุกคน'),
+      h('option', { value: '1' }, 'ตามคนที่ 1'),
+      h('option', { value: '2' }, 'ตามคนที่ 2'),
+      h('option', { value: '3' }, 'ตามคนที่ 3'),
+      h('option', { value: 'chair' }, 'ตามคนที่ใกล้เก้าอี้สุด'));
+    this.whoSel.addEventListener('change', () => (this.followWho = this.whoSel.value));
+    this.learnBtn = h('button', { class: 'mini', title: 'ให้ทุกคนออกจากพื้นก่อน แล้วกด — จำภาพพื้นว่างเพื่อแยกคนออกจากพื้น', onclick: () => ((this.learnNext = true), (this.status.textContent = 'กำลังจำภาพพื้นว่าง…')) }, '📸 จำพื้นว่าง');
     const slider = (label, input) => h('label', { class: 'fc-slider' }, h('span', {}, label), input);
     const toggle = (input, label) => h('label', { class: 'toggle small inline' }, input, h('span', {}, h('b', {}, label)));
     const more = h(
@@ -162,6 +193,7 @@ export class FloorConsole {
         {},
         h('div', { class: 'fc-row' }, h('button', { class: 'mini', onclick: () => ((this.picking = []), this.render()) }, 'ปรับ 4 มุมพื้น'), h('button', { class: 'mini', onclick: () => ((this.quad = DEFAULT_QUAD), (this.picking = null), this.saveCal(), this.render()) }, 'รีเซ็ตมุม')),
         h('div', { class: 'fc-row' }, toggle(feet, 'จับที่เท้า')),
+        h('div', { class: 'fc-row' }, this.methodSel, this.learnBtn),
       ),
     );
     const moreBtn = h('button', { class: 'mini', onclick: () => {
@@ -183,6 +215,7 @@ export class FloorConsole {
           h('div', { class: 'fc-screen' }, frame, this.marks, this.pad),
           h('div', { class: 'fc-cam' }, this.video, this.overlay),
           h('div', { class: 'fc-row' }, ...this.modeRow(), h('button', { class: 'mini', onclick: () => this.show.setFloor({ reset: true }) }, 'ซ่อม / ล้าง'), this.rotBtn),
+          h('div', { class: 'fc-row' }, this.whoSel),
           h('div', { class: 'fc-row' }, this.device, h('button', { class: 'mini', title: 'ค้นหากล้องใหม่', onclick: () => this.listDevices() }, '⟳'), this.camBtn),
         ),
         h('div', { class: 'fc-row' }, h('button', { class: 'mini fc-open', title: 'เปิดจอพื้นบนโปรเจกเตอร์ตัวที่ 2 แล้วคลิกหนึ่งครั้งที่หน้านั้นเพื่อเต็มจอ', onclick: () => topbar.openOnProjector('floor') }, '⛶ เปิดบนโปรเจกเตอร์ 2'), moreBtn),
@@ -234,7 +267,7 @@ export class FloorConsole {
       this.note = fallback || `ใช้ ${label}`;
       this.status.textContent = this.note;
       if (fallback) this.show.log('sys', `⚠ ${fallback}`);
-      if (!this.detector) {
+      if (!this.detector && this.method === 'person') {
         this.status.textContent = 'กำลังโหลดตัวจับคน…';
         const fileset = await FilesetResolver.forVisionTasks(new URL('./mediapipe', location.href).href.replace(/\/$/, ''));
         const make = (delegate) =>
@@ -289,18 +322,54 @@ export class FloorConsole {
     this.render();
   }
 
+  /** people from the active method, then given stable numbers (1-3) so "follow person 2" keeps meaning the same person */
   detect() {
     const v = this.video;
-    if (!this.stream || !this.detector || v.readyState < 2 || !v.videoWidth || v.currentTime === this.lastFrame) return;
+    if (!this.stream || v.readyState < 2 || !v.videoWidth || v.currentTime === this.lastFrame) return;
+    let found = []; // [{ u, v, w, h }] camera 0..1 (v = where the person touches the floor)
+    if (this.method === 'motion') {
+      const g = this.grab.getContext('2d', { willReadFrequently: true });
+      g.drawImage(v, 0, 0, this.grab.width, this.grab.height);
+      const px = g.getImageData(0, 0, this.grab.width, this.grab.height).data;
+      const gray = new Uint8Array(this.grab.width * this.grab.height);
+      for (let i = 0; i < gray.length; i++) gray[i] = (px[i * 4] * 77 + px[i * 4 + 1] * 150 + px[i * 4 + 2] * 29) >> 8;
+      if (this.learnNext) {
+        this.motion.learn(gray);
+        this.learnNext = false;
+      }
+      found = this.motion.update(gray).map((b) => ({ u: b.x, v: b.y, w: b.w, h: b.h }));
+    } else {
+      if (!this.detector) return;
+      const res = this.detector.detectForVideo(v, performance.now());
+      found = res.detections.map(({ boundingBox: b }) => ({
+        u: (b.originX + b.width / 2) / v.videoWidth,
+        v: (b.originY + b.height * (this.feet ? 0.97 : 0.5)) / v.videoHeight,
+        w: b.width / v.videoWidth,
+        h: b.height / v.videoHeight,
+      }));
+    }
     this.lastFrame = v.currentTime;
-    const res = this.detector.detectForVideo(v, performance.now());
     const map = homography(this.quad);
-    this.people = res.detections.map(({ boundingBox: b }) => {
-      const cam = { x: (b.originX + b.width / 2) / v.videoWidth, y: (b.originY + b.height * (this.feet ? 0.97 : 0.5)) / v.videoHeight };
-      return { cam, box: { x: b.originX / v.videoWidth, y: b.originY / v.videoHeight, w: b.width / v.videoWidth, h: b.height / v.videoHeight }, floor: map(cam.x, cam.y) };
-    });
+    this.people = this.tracker.update(found, performance.now()).filter((t) => !t.lost).map((t) => ({
+      n: t.n,
+      cam: { x: t.u, y: t.v },
+      box: { x: t.u - t.w / 2, y: t.v - t.h / 2, w: t.w, h: t.h },
+      floor: map(t.u, t.v),
+    }));
     const inside = this.people.filter((p) => this.onFloor(p.floor)).length;
-    this.status.textContent = `${this.note} · ตรวจพบ ${this.people.length} คน · อยู่ในพื้นที่เล่น ${inside} คน`;
+    const how = this.method === 'motion' ? 'จับการเคลื่อนไหว' : 'จับคน';
+    this.status.textContent = `${this.note} · ${how} · พบ ${this.people.length} คน · อยู่ในพื้นที่เล่น ${inside} คน`;
+  }
+
+  /** the people the effect should follow, per the "follow who" choice */
+  followed() {
+    const on = this.people.filter((p) => this.onFloor(p.floor));
+    if (this.followWho === 'all') return on;
+    if (this.followWho === 'chair') {
+      const c = this.fx.spots?.[0] || { x: 0.25, y: 0.65 };
+      return on.length ? [on.reduce((a, b) => (Math.hypot(a.floor.x - c.x, a.floor.y - c.y) <= Math.hypot(b.floor.x - c.x, b.floor.y - c.y) ? a : b))] : [];
+    }
+    return on.filter((p) => String(p.n) === this.followWho);
   }
 
   onFloor(p) {
@@ -309,7 +378,7 @@ export class FloorConsole {
 
   tick() {
     this.detect();
-    const points = this.people.map((p) => p.floor).filter((p) => this.onFloor(p));
+    const points = this.followed().map((p) => p.floor);
     if (this.mouse) points.push(this.mouse);
     if (this.show.active && (points.length || this.hadWalkers)) this.channel.post({ type: 'walkers', points });
     this.hadWalkers = points.length > 0;
@@ -338,6 +407,9 @@ export class FloorConsole {
     for (const p of this.people) {
       g.strokeStyle = this.onFloor(p.floor) ? '#7fe3a0' : '#e0782a';
       g.strokeRect(p.box.x * w, p.box.y * ht, p.box.w * w, p.box.h * ht);
+      g.fillStyle = g.strokeStyle;
+      g.font = '16px sans-serif';
+      g.fillText(String(p.n), p.box.x * w + 4, p.box.y * ht + 16);
       g.beginPath();
       g.arc(p.cam.x * w, p.cam.y * ht, 5, 0, Math.PI * 2);
       g.stroke();
@@ -354,8 +426,8 @@ export class FloorConsole {
     this.modeButtons.forEach(({ b, id }) => b.classList.toggle('on', fx.mode === id));
     this.editBtn.classList.toggle('on', this.editing);
     this.rotBtn.textContent = `⤾ หมุนภาพพื้น ${(fx.rot || 0) * 90}°`;
-    if (document.activeElement !== this.winW) this.winW.value = fx.winW ?? 0.5;
-    if (document.activeElement !== this.winH) this.winH.value = fx.winH ?? 0.5;
+    if (document.activeElement !== this.winW) this.winW.value = fx.winW ?? 1;
+    if (document.activeElement !== this.winH) this.winH.value = fx.winH ?? 1;
     if (document.activeElement !== this.radius) this.radius.value = fx.radius;
     if (document.activeElement !== this.refill) this.refill.value = fx.refill;
     this.camBtn.textContent = this.stream ? '■ ปิดกล้อง 2' : '▶ เปิดกล้อง 2';
