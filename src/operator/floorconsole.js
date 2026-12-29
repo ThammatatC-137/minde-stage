@@ -14,6 +14,7 @@ export const FLOOR_MODES = [
   { id: 'off', th: 'ปกติ' },
   { id: 'dust', th: 'ฝุ่นเปิดทาง' },
   { id: 'collapse', th: 'พื้นถล่ม' },
+  { id: 'trail', th: 'รอยเลือดตามเดิน' },
   { id: 'hands', th: 'มือจากเงา' },
 ];
 const CORNERS = ['ซ้ายบน (ชิดฉาก)', 'ขวาบน (ชิดฉาก)', 'ขวาล่าง (ฝั่งคนดู)', 'ซ้ายล่าง (ฝั่งคนดู)'];
@@ -186,7 +187,7 @@ export class FloorConsole {
         slider('กว้างมุมบน (ฉายพื้น)', this.winW),
         slider('สูงมุมบน (ฉายพื้น)', this.winH),
         slider('วงรอบตัว', this.radius),
-        slider('ฝุ่นปิดกลับ (วิ)', this.refill),
+        slider('ฝุ่นปิดกลับ / รอยเลือดจาง (วิ)', this.refill),
       ),
       h(
         'div',

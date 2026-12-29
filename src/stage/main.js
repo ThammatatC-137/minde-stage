@@ -53,6 +53,16 @@ const overlays = new Overlays({ ...SCREEN_PROFILES[screen], id: screen });
 const selfLayer = screen === 'backdrop' ? new SelfLayer(engine) : null;
 const floorFx = screen === 'floor' ? new FloorFx(canvas) : null;
 window.mindeFloorFx = floorFx; // debug handle
+// ?demo=walk[&mode=trail|hands|dust]: a pretend person strolls round the floor (no camera needed) to preview an effect
+if (floorFx && params.get('demo') === 'walk') {
+  const t0 = performance.now();
+  setInterval(() => {
+    const s = (performance.now() - t0) / 1000;
+    const a = s * 0.22; // about one lap in 28 s: a slow walk
+    floorFx.fx = { ...(floorFx.fx || {}), mode: params.get('mode') || 'trail' };
+    floorFx.setWalkers([{ x: 0.5 + 0.34 * Math.cos(a), y: 0.52 + 0.3 * Math.sin(a * 1.4) }]);
+  }, 33);
+}
 // Mineral Scan scene: the real backdrop owns the phone link; the PGM preview only shows small frames it sends
 const scanLayer = screen === 'backdrop' ? new ScanLayer({ preview }) : null;
 

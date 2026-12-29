@@ -108,6 +108,15 @@ export class FloorFx {
     this.walkersAt = 0;
     this.refillAcc = 0;
     this.blackout = false;
+    this.trailCv = layer(); // blood left behind by walkers; fades out over `refill` seconds
+    this.trailState = [];
+    this.bloodAtlas = { ready: false, meta: [], img: new Image() };
+    fetch(new URL('./scenes/fx/blood_sprites.json?v=4', location.href)).then((r) => r.json()).then((m) => {
+      this.bloodAtlas.meta = m;
+      this.bloodAtlas.img.onload = () => (this.bloodAtlas.ready = true);
+      this.bloodAtlas.img.src = new URL('./scenes/fx/blood_sprites.png?v=4', location.href).href;
+    }).catch(() => {});
+    this.trailFade = 0;
     this.arms = makeArms();
     this.track = []; // per walker: last position, speed, how long still
     this.rings = [];
@@ -147,6 +156,7 @@ export class FloorFx {
       if (fx.mode === 'dust') this.drawDust(dt, walkers);
       else if (fx.mode === 'collapse') this.drawCollapse(walkers);
       else if (fx.mode === 'hands') this.drawHands(dt, walkers, now);
+      else if (fx.mode === 'trail') this.drawTrail(dt, walkers, now);
     }
     requestAnimationFrame(this.loop);
   }
@@ -233,6 +243,117 @@ export class FloorFx {
         g.stroke();
       }
     });
+  }
+
+  /**
+   * "Blood trail" (symbolic, themed to the set): splashes of blood are left where someone walks. The splashes are cut from
+   * the floor picture itself (public/scenes/fx/blood_sprites.png), so they look exactly like the stains already on the floor.
+   * They land one per stride, alternating left and right of the path, a bigger pool where the person stops, and fade after
+   * a while so the plain floor comes back. Only a picture on the floor: no figures, nothing is drawn on the people.
+   */
+  drawTrail(dt, walkers, now) {
+    const t = this.trailCv.getContext('2d');
+    const g = this.g;
+    const life = Math.max(2, (this.fx.refill || 4) * 4);
+    this.trailFade += dt / life;
+    if (this.trailFade >= 0.02) { // fade in small steps so 8-bit alpha never sticks
+      t.globalCompositeOperation = 'destination-out';
+      t.fillStyle = `rgba(0,0,0,${Math.min(1, this.trailFade * 1.0)})`;
+      t.fillRect(0, 0, W, H);
+      this.trailFade = 0;
+    }
+    t.globalCompositeOperation = 'source-over';
+    const atlas = this.bloodAtlas;
+    if (atlas?.ready) {
+      const unit = (this.fx.radius ?? 0.11) * W; // the "size around a person" slider scales the splashes
+      const stamp = (x, y, size, rot, stretch = 1, alpha = 0.95) => {
+        const m = atlas.meta[(Math.random() * atlas.meta.length) | 0];
+        const sc = size / Math.max(m.w, m.h);
+        t.save();
+        t.translate(x, y);
+        t.rotate(rot);
+        t.scale(sc * stretch, sc);
+        t.globalAlpha = alpha;
+        t.drawImage(atlas.img, m.x, m.y, m.w, m.h, -m.w / 2, -m.h / 2, m.w, m.h);
+        t.restore();
+      };
+      // blood that RUNS: a thick bead creeps downhill (+y, a little sideways), stick-slip, thinning as it goes,
+      // ending in a round bead. Unlike a stain, it keeps moving after the footstep lands.
+      const rivs = (this.rivulets ||= []);
+      const run = (x, y, power = 1) => {
+        const n = 1 + (Math.random() < 0.5 ? 1 : 0);
+        for (let k = 0; k < n; k++) rivs.push({ x: x + (Math.random() - 0.5) * unit * 0.5, y, vx: (Math.random() - 0.5) * 6, v: 0, w: unit * (0.05 + Math.random() * 0.05) * power, left: unit * (0.5 + Math.random() * 1.1) * power, wait: Math.random() * 0.5, pause: 0 });
+      };
+      this.runBlood = run;
+      for (let k = rivs.length - 1; k >= 0; k--) {
+        const r = rivs[k];
+        if (r.wait > 0) { r.wait -= dt; continue; }
+        if (r.pause > 0) { r.pause -= dt; if (r.pause > 0) continue; }
+        r.v = Math.min(unit * 1.6, r.v + unit * 3.2 * dt); // gravity pulls, surface drag holds it back
+        if (Math.random() < dt * 1.2) { r.v *= 0.15; r.pause = 0.15 + Math.random() * 0.45; } // sticks on a crack, then slips
+        const step = r.v * dt;
+        const nx = r.x + r.vx * dt * 0.5 + Math.sin(r.y * 0.07) * 0.25;
+        const ny = r.y + step;
+        t.globalAlpha = 0.96;
+        t.strokeStyle = 'rgb(58,6,8)';
+        t.fillStyle = 'rgb(58,6,8)';
+        t.lineCap = 'round';
+        t.lineWidth = Math.max(1.2, r.w);
+        t.beginPath();
+        t.moveTo(r.x, r.y);
+        t.lineTo(nx, ny);
+        t.stroke();
+        r.x = nx;
+        r.y = ny;
+        r.left -= step;
+        r.w *= 1 - dt * 0.35; // thins as it runs
+        if (r.left <= 0 || ny > H + 5) {
+          t.beginPath();
+          t.arc(r.x, r.y, Math.max(1.6, r.w * 1.25), 0, 6.3); // the round bead where it stops
+          t.fill();
+          rivs.splice(k, 1);
+        }
+      }
+      t.globalAlpha = 1;
+      if (rivs.length > 160) rivs.splice(0, rivs.length - 160);
+      walkers.forEach((w, i) => {
+        const x = w.x * W;
+        const y = w.y * H;
+        const st = (this.trailState[i] ||= { x, y, acc: 0, side: 1, still: 0, at: now });
+        if (now - st.at > 700) Object.assign(st, { x, y, acc: 0, still: 0 }); // reappeared: no streak across the floor
+        st.at = now;
+        const dx = x - st.x;
+        const dy = y - st.y;
+        const dist = Math.hypot(dx, dy);
+        st.x = x;
+        st.y = y;
+        if (dist > 0.2) {
+          st.still = 0;
+          st.acc += dist;
+          const stride = unit * 0.7; // one splash per step, not a continuous smear
+          const dir = Math.atan2(dy, dx);
+          while (st.acc >= stride) {
+            st.acc -= stride;
+            st.side *= -1;
+            const off = unit * 0.28 * st.side;
+            const speed = Math.min(1, dist / dt / (W * 0.5));
+            stamp(x - Math.cos(dir) * st.acc - Math.sin(dir) * off, y - Math.sin(dir) * st.acc + Math.cos(dir) * off, unit * (0.75 + Math.random() * 0.5), dir + (Math.random() - 0.5) * 0.8, 1 + speed * 0.6, 0.97);
+            if (Math.random() < 0.55) this.runBlood(x - Math.cos(dir) * st.acc - Math.sin(dir) * off, y - Math.sin(dir) * st.acc + Math.cos(dir) * off + unit * 0.15, 1);
+            if (Math.random() < 0.22) stamp(x + (Math.random() - 0.5) * unit * 1.6, y + (Math.random() - 0.5) * unit * 1.6, unit * (0.12 + Math.random() * 0.14), Math.random() * 6.3, 1, 0.85); // flicked droplets
+          }
+        } else {
+          // standing still: a pool spreads slowly under them, with one drip
+          st.still += dt;
+          if (st.still > 0.9) {
+            st.still = 0.3;
+            stamp(x + (Math.random() - 0.5) * unit * 0.4, y + (Math.random() - 0.5) * unit * 0.4, unit * (0.9 + Math.random() * 0.4), Math.random() * 6.3, 1, 0.97);
+            for (let q = 0; q < 3; q++) this.runBlood(x, y + unit * 0.2, 1.3); // a pool sends several runs downhill
+          }
+        }
+      });
+      this.trailState.length = walkers.length;
+    }
+    g.drawImage(this.trailCv, 0, 0);
   }
 
   /**
