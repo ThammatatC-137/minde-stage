@@ -194,7 +194,6 @@ export class FloorConsole {
         {},
         h('div', { class: 'fc-row' }, h('button', { class: 'mini', onclick: () => ((this.picking = []), this.render()) }, 'ปรับ 4 มุมพื้น'), h('button', { class: 'mini', onclick: () => ((this.quad = DEFAULT_QUAD), (this.picking = null), this.saveCal(), this.render()) }, 'รีเซ็ตมุม')),
         h('div', { class: 'fc-row' }, toggle(feet, 'จับที่เท้า')),
-        h('div', { class: 'fc-row' }, this.methodSel, this.learnBtn),
       ),
     );
     const moreBtn = h('button', { class: 'mini', onclick: () => {
@@ -216,6 +215,7 @@ export class FloorConsole {
           h('div', { class: 'fc-screen' }, frame, this.marks, this.pad),
           h('div', { class: 'fc-cam' }, this.video, this.overlay),
           h('div', { class: 'fc-row' }, ...this.modeRow(), h('button', { class: 'mini', onclick: () => this.show.setFloor({ reset: true }) }, 'ซ่อม / ล้าง'), this.rotBtn),
+          h('div', { class: 'fc-row' }, h('small', {}, 'วิธีจับคน'), this.methodSel, this.learnBtn),
           h('div', { class: 'fc-row' }, this.whoSel),
           h('div', { class: 'fc-row' }, this.device, h('button', { class: 'mini', title: 'ค้นหากล้องใหม่', onclick: () => this.listDevices() }, '⟳'), this.camBtn),
         ),

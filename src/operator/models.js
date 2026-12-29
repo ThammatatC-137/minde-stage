@@ -193,6 +193,7 @@ export class ModelsPanel {
         ),
         chips.el,
       );
+      if (sc.deleted) row.hidden = true; // removed scenes stay out of the list: the show is the chair scene only
       return { row, chips, torchSel, handBtns, key: '' };
     });
 
@@ -228,6 +229,7 @@ export class ModelsPanel {
 
     body.append(
       h('div', { class: 'sub-head' }, h('b', {}, 'โมเดลต่อฉาก'), h('small', {}, 'MODELS PER SCENE · เลือกได้หลายตัว'), h('button', { class: 'mini', onclick: () => plan.reset() }, '↺ ค่าเริ่มต้น')),
+      h('p', { class: 'tab-note' }, '📷 ตัวจับคนจากกล้อง 2 (มุมบน ฉายลงพื้น) ไม่อยู่ในรายการนี้ — อยู่ที่แท็บ "พื้น + กล้อง 2" ช่อง "วิธีจับคน" ตัวเลือก: จับการเคลื่อนไหว (มุมบน) หรือ จับคน (โมเดล EfficientDet)'),
       h('div', { class: 'sm-table' }, this.rows.map((r) => r.row)),
       h('div', { class: 'sub-head' }, h('b', {}, 'ท่ามือสั่งงาน'), h('small', {}, 'GESTURE ACTIONS · ใช้กับโมเดล "ท่ามือ"')),
       h('p', { class: 'tab-note gesture-note' }, '⚠ ปิดทั้งหมดเป็นค่าเริ่มต้น — ท่ามือจะสั่งเอฟเฟกต์บนจอได้ก็ต่อเมื่อเปิดสวิตช์ของท่านั้นเอง (opt-in) · OFF by default'),
